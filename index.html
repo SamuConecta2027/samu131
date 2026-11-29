@@ -911,14 +911,11 @@
             }
 
             if (chatHistory.length === 0) {
-                addChatMessage(
-                    'bot',
-                    'Hola, estás en el chatbox de emergencia para personas con discapacidad. Puedes escribir o mandar un audio indicando qué ocurre, tu comuna, dirección o ubicación y un teléfono.',
-                    false
-                );
+                const welcomeMsg = 'Hola, estás en el chatbox de emergencia para personas con discapacidad. Puedes escribir o mandar un audio indicando qué ocurre, tu comuna, dirección o ubicación y un teléfono.';
+                addChatMessage('bot', welcomeMsg, true);
             } else {
                 renderChatMessages();
-                if (lastBotChatMessage && voiceEnabled) {
+                if (lastBotChatMessage) {
                     updateSpeechBar(lastBotChatMessage, true);
                     speakWithSynthesis(lastBotChatMessage);
                 }
@@ -1465,34 +1462,6 @@
                 }
             }
             return '';
-        }
-                            }
-                        ]
-                    }
-                ],
-                generationConfig: {
-                    responseMimeType: "application/json",
-                    responseSchema: {
-                        type: "OBJECT",
-                        properties: {
-                            transcript: { type: "STRING" }
-                        },
-                        required: ["transcript"]
-                    }
-                }
-            };
-
-            const response = await fetch(apiUrl, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
-            });
-            if (!response.ok) return '';
-            const result = await response.json();
-            const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!rawJson) return '';
-            const parsed = JSON.parse(rawJson);
-            return String(parsed?.transcript || '').trim();
         }
 
         async function recordAudioMessageForChat() {
@@ -2159,7 +2128,7 @@
             setTimeout(() => {
                 initCitizenMap();
             }, 120);
-            speakText('Iniciando solicitud de ambulancia. Paso 1: ubicación y contacto.');
+            speakText('Iniciando solicitud de ambulancia. Paso 1: ubicación y contacto.', true);
         }
 
         function cancelCitizenForm() {
