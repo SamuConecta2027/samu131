@@ -2,7 +2,7 @@
 <html lang="es-CL">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
     <title>SAMU Conecta 131 — Emergencias y Gestión Prehospitalaria</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -26,17 +26,23 @@
         };
     </script>
     <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
         html, body {
             font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background-color: #f1f5f9;
             color: #0f172a;
             touch-action: pan-y;
-            overflow-x: clip;
+            overflow-x: hidden;
             overflow-y: visible;
             -webkit-overflow-scrolling: touch;
+            width: 100%;
             height: auto;
             min-height: 100%;
             max-width: 100vw;
+            margin: 0;
+            padding: 0;
         }
         #urban-fallback-canvas {
             touch-action: none;
@@ -69,7 +75,7 @@
         }
     </style>
 </head>
-<body class="pb-20">
+<body class="pb-20 w-full max-w-full overflow-x-hidden">
     <!-- Región en vivo para lectores de pantalla -->
     <div id="a11y-live-region" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
 
@@ -202,7 +208,7 @@
         <span id="toast-message"></span>
     </div>
 
-    <main class="max-w-6xl w-full mx-auto px-3 sm:px-6 py-5 pb-20">
+    <main class="max-w-6xl w-full max-w-full overflow-x-hidden mx-auto px-3 sm:px-6 py-5 pb-20">
         <!-- ================================================================= -->
         <!-- VISTA 1: PORTAL CIUDADANO                                         -->
         <!-- ================================================================= -->
@@ -1606,6 +1612,7 @@
             // En Chrome/Android primero solicitamos el permiso del micrófono con getUserMedia
             // y cerramos ese stream de prueba antes de iniciar SpeechRecognition para evitar
             // que el navegador muestre "bloqueado" o mantenga ocupado el dispositivo de audio.
+            let micPermissionBlocked = false;
             if (hasGetUserMedia && /Android/i.test(navigator.userAgent || '')) {
                 try {
                     const probeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -1613,275 +1620,15 @@
                 } catch (permErr) {
                     const errName = permErr?.name || '';
                     if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
-                        addChatMessage('bot', 'El micrófono está bloqueado en este navegador. Toca el ícono de ajustes/candado de la barra de dirección para permitir el micrófono o escribe aquí tu emergencia.', true);
-                        return;
+                        micPermissionBlocked = true;
                     }
                 }
             }
 
-            if (!SpeechRec) {
+            if (!SpeechRec || micPermissionBlocked) {
                 recordWithMediaRecorderFallback(audioBtn, audioLabel);
-                return;
-            }
-
-            liveAudioTranscriptBuffer = '';
-            let finalTranscript = '';
-
-            try {
-                const rec = new SpeechRec();
-                rec.lang = 'es-CL';
-                const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-                rec.continuous = !isMobileDevice;
-                rec.interimResults = true;
-                rec.maxAlternatives = 1;
-
-                activeAudioSpeechRecognition = rec;
-                isRecordingChatDictation = true;
-
-                if (audioBtn) audioBtn.classList.add('ring-2', 'ring-amber-300', 'bg-red-700');
-                if (audioLabel) audioLabel.textContent = 'Detener y enviar';
-                if (aiStatusTextEl) aiStatusTextEl.textContent = 'Escuchando tu voz... habla ahora';
-                if (aiStatusEl) aiStatusEl.classList.remove('hidden');
-
-                rec.onresult = (event) => {
-                    let interim = '';
-                    for (let i = event.resultIndex; i < event.results.length; i++) {
-                        const part = event.results[i]?.[0]?.transcript || '';
-                        if (event.results[i].isFinal) {
-                            finalTranscript += (finalTranscript ? ' ' : '') + part.trim();
-                        } else {
-                            interim += (interim ? ' ' : '') + part.trim();
-                        }
-                    }
-                    const currentPreview = (finalTranscript + (interim ? ' ' + interim : '')).trim();
-                    if (currentPreview) {
-                        liveAudioTranscriptBuffer = currentPreview;
-                        if (aiStatusTextEl) {
-                            aiStatusTextEl.textContent = `Escuchando: "${currentPreview}"`;
-                        }
-                    }
-                };
-
-                rec.onerror = (ev) => {
-                    const errType = ev?.error || '';
-                    cleanupMicResources();
-                    if (errType === 'not-allowed' || errType === 'service-not-allowed') {
-                        addChatMessage('bot', 'Permiso de micrófono bloqueado en Chrome. Toca el ícono de candado/ajustes junto a la dirección web para permitir el micrófono.', true);
-                    } else if (errType === 'no-speech') {
-                        addChatMessage('bot', 'No escuché voz. Toca "Mandar audio" y habla claro cerca del micrófono.', true);
-                    } else {
-                        recordWithMediaRecorderFallback(audioBtn, audioLabel);
-                    }
-                };
-
-                rec.onend = async () => {
-                    const spokenText = (finalTranscript || liveAudioTranscriptBuffer || '').trim();
-                    cleanupMicResources();
-                    liveAudioTranscriptBuffer = '';
-
-                    if (!spokenText) {
-                        addChatMessage('bot', 'No alcancé a captar palabras. Toca "Mandar audio" e inténtalo de nuevo hablando cerca del micrófono.', true);
-                        return;
-                    }
-
-                    await processIncomingChatText(spokenText, true, '');
-                };
-
-                rec.start();
-            } catch (err) {
-                cleanupMicResources();
-                recordWithMediaRecorderFallback(audioBtn, audioLabel);
-            }
-        }
-
-        function submitEmergencyFromChatbox() {
-            const communeSelect = document.getElementById('field-commune');
-            const addrInput = document.getElementById('field-address');
-            const phoneInput = document.getElementById('field-phone');
-
-            const finalCommune = chatDraft.commune || communeSelect?.value || 'Concepción';
-            const finalAddress = chatDraft.address || addrInput?.value || `Referencia en ${finalCommune}`;
-            const finalPhone = chatDraft.phone || phoneInput?.value || 'No informado en chat';
-            const finalSymptom = chatDraft.symptom || selectedSymptom || 'Otra emergencia';
-
-            if (communeSelect) communeSelect.value = finalCommune;
-            if (addrInput) addrInput.value = finalAddress;
-            if (phoneInput) phoneInput.value = finalPhone;
-            selectedSymptom = finalSymptom;
-
-            const id = 'SAMU-' + Math.floor(1000 + Math.random() * 9000);
-            const nowStr = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
-            const chatTranscript = chatHistory
-                .filter((m) => m.sender === 'user')
-                .map((m) => m.text)
-                .join(' / ');
-
-            const newReq = {
-                id,
-                source: 'Módulo Persona con Discapacidad (Chatbox)',
-                time: nowStr,
-                commune: finalCommune,
-                address: finalAddress,
-                phone: finalPhone,
-                name: 'Usuario con Discapacidad',
-                symptom: finalSymptom,
-                notes: chatDraft.notes || chatTranscript || 'Solicitud registrada desde chatbox de persona con discapacidad.',
-                lat: currentCitizenCoords.lat,
-                lng: currentCitizenCoords.lng,
-                priority: 'Pendiente de evaluación',
-                unit: '',
-                status: 'Solicitud recibida',
-                chatMessages: chatHistory.map((m) => ({ ...m }))
-            };
-
-            requestsStore.unshift(newReq);
-            addAuditLog(`Solicitud ${id} registrada desde Módulo Persona con Discapacidad en ${finalCommune}.`);
-            addChatMessage('bot', `Solicitud ${id} registrada con estado: Solicitud recibida.`, voiceEnabled || lastAudioTurn);
-
-            document.getElementById('disability-chat-container').classList.add('hidden');
-            showConfirmationCard(newReq);
-            showToast(`Solicitud ${id} registrada desde chatbox`);
-            speakText(`Solicitud ${id} registrada en ${finalCommune}.`, true);
-        }
-
-        // =====================================================================
-        // VOZ, COMANDOS Y LECTURA DE PANTALLA
-        // =====================================================================
-        function announceLive(text) {
-            const liveRegion = document.getElementById('a11y-live-region');
-            if (liveRegion) {
-                liveRegion.textContent = '';
-                setTimeout(() => {
-                    liveRegion.textContent = text;
-                }, 40);
-            }
-        }
-
-        function updateSpeechBar(text, show) {
-            const bar = document.getElementById('speech-status-bar');
-            const statusText = document.getElementById('speech-status-text');
-            if (!bar || !statusText) return;
-            if (show) {
-                statusText.textContent = text;
-                bar.classList.remove('hidden');
-            } else {
-                bar.classList.add('hidden');
-            }
-        }
-
-        function speakWithSynthesis(text) {
-            if (!text) return;
-            try {
-                if (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
-                    return;
-                }
-                window.speechSynthesis.cancel();
-                window.speechSynthesis.resume();
-
-                const sentences = String(text)
-                    .match(/[^.!?]+[.!?]+|[^.!?]+$/g)
-                    ?.map((s) => s.trim())
-                    .filter(Boolean) || [String(text)];
-
-                sentences.forEach((part) => {
-                    const utter = new SpeechSynthesisUtterance(part);
-                    utter.lang = 'es-CL';
-                    utter.rate = 1.0;
-                    utter.pitch = 1.0;
-
-                    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-                    const spanishVoice = voices.find((v) => /es[-_]/i.test(v.lang));
-                    if (spanishVoice) {
-                        utter.voice = spanishVoice;
-                    }
-
-                    window.speechSynthesis.speak(utter);
-                });
-            } catch (e) {}
-        }
-
-        function stopSpeaking() {
-            try {
-                if (typeof window.speechSynthesis !== 'undefined') {
-                    window.speechSynthesis.cancel();
-                }
-            } catch (e) {}
-            stopVoiceRecognition();
-            voiceEnabled = false;
-            const voiceBtn = document.getElementById('btn-toggle-voice');
-            if (voiceBtn) voiceBtn.setAttribute('aria-pressed', 'false');
-            updateSpeechBar('', false);
-        }
-
-        function stopVoiceRecognition() {
-            isListeningVoiceCommands = false;
-            const cmdBtn = document.getElementById('btn-voice-command');
-            const cmdLabel = document.getElementById('label-command-btn');
-            if (cmdBtn) {
-                cmdBtn.setAttribute('aria-pressed', 'false');
-                cmdBtn.classList.remove('bg-emerald-700');
-                cmdBtn.classList.add('bg-indigo-900');
-            }
-            if (cmdLabel) cmdLabel.textContent = 'Hablar';
-
-            if (voiceRecognition) {
-                try {
-                    voiceRecognition.onend = null;
-                    voiceRecognition.stop();
-                } catch (e) {}
-                voiceRecognition = null;
-            }
-        }
-
-        function executeVoiceCommand(transcript) {
-            const raw = String(transcript || '').trim();
-            const cmd = raw
-                .toLowerCase()
-                .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '');
-
-            if (!cmd) return;
-            updateSpeechBar(`Escuché: "${raw}"`, true);
-
-            if (cmd.includes('solicitar ambulancia') || cmd.includes('pedir ambulancia') || cmd.includes('ambulancia')) {
-                startCitizenRequest();
-                return;
-            }
-
-            if (cmd.includes('llamar al 131') || cmd.includes('llama al 131') || cmd.includes('131')) {
-                speakText('Marcando al 131.', true);
-                window.location.href = 'tel:131';
-                return;
-            }
-
-            if (cmd.includes('siguiente') || cmd.includes('avanzar') || cmd.includes('que ocurre') || cmd.includes('continuar')) {
-                if (citizenStep === 1) goToStep(2);
-                else if (citizenStep === 2) goToStep(3);
-                return;
-            }
-
-            if (cmd.includes('volver') || cmd.includes('atras') || cmd.includes('regresar')) {
-                if (citizenStep === 3) goToStep(2);
-                else if (citizenStep === 2) goToStep(1);
-                else returnToLanding();
-                return;
-            }
-
-            if (cmd.includes('ubicacion') || cmd.includes('gps') || cmd.includes('donde estoy')) {
-                captureCitizenGPS();
-                return;
-            }
-
-            if (cmd.includes('leer') || cmd.includes('lee pantalla') || cmd.includes('que dice')) {
-                readCurrentScreenAloud();
-                return;
-            }
-
-            if (cmd.includes('enviar') || cmd.includes('confirmar solicitud')) {
-                if (citizenStep === 3) {
-                    submitCitizenRequest();
-                } else {
-                    goToStep(3);
+                if (micPermissionBlocked && !hasGetUserMedia) {
+                    addChatMessage('bot', 'El micrófono está bloqueado en Chrome. Toca el ícono de ajustes junto a la dirección web para permitir el micrófono o escribe aquí tu emergencia.', true);
                 }
                 return;
             }
@@ -1958,17 +1705,17 @@
                     closeMicPermissionModal();
                     if (cmdBtn) {
                         cmdBtn.setAttribute('aria-pressed', 'true');
-                        cmdBtn.classList.remove('bg-indigo-900');
-                        cmdBtn.classList.add('bg-emerald-700');
-                    }
-                    if (cmdLabel) cmdLabel.textContent = 'Escuchando';
-                    updateSpeechBar('Micrófono activo: di una instrucción (ej. "solicitar ambulancia", "ubicación", "siguiente", "leer").', true);
-                };
-
-                rec.onresult = (event) => {
-                    const lastIdx = event.results.length - 1;
-                    if (lastIdx >= 0 && event.results[lastIdx][0]) {
-                        executeVoiceCommand(event.results[lastIdx][0].transcript);
+                rec.onerror = (ev) => {
+                    const errType = ev?.error || '';
+                    cleanupMicResources();
+                    if (errType === 'no-speech') {
+                        addChatMessage('bot', 'No escuché voz. Toca "Mandar audio" y habla claro cerca del micrófono.', true);
+                    } else if (hasGetUserMedia) {
+                        recordWithMediaRecorderFallback(audioBtn, audioLabel);
+                    } else if (errType === 'not-allowed' || errType === 'service-not-allowed') {
+                        addChatMessage('bot', 'No se pudo iniciar el dictado en este navegador. Puedes escribir tu emergencia aquí mismo.', true);
+                    } else {
+                        addChatMessage('bot', 'No se pudo capturar voz en este momento. Intenta de nuevo o escribe tu mensaje.', true);
                     }
                 };
 
