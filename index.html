@@ -870,6 +870,7 @@
         let recordedAudioChunks = [];
         let activeMicStream = null;
         let activeAudioSpeechRecognition = null;
+        let isRecordingChatDictation = false;
         let liveAudioTranscriptBuffer = '';
         let chatDraft = {
             commune: 'Concepción',
@@ -1381,6 +1382,7 @@
         }
 
         function cleanupMicResources() {
+            isRecordingChatDictation = false;
             if (activeAudioSpeechRecognition) {
                 try {
                     activeAudioSpeechRecognition.onresult = null;
@@ -1406,8 +1408,10 @@
             }
             const audioBtn = document.getElementById('btn-chat-audio-send');
             const audioLabel = document.getElementById('label-chat-audio');
+            const aiStatusEl = document.getElementById('disability-chat-ai-status');
             if (audioBtn) audioBtn.classList.remove('ring-2', 'ring-amber-300', 'bg-red-700');
             if (audioLabel) audioLabel.textContent = 'Mandar audio';
+            if (aiStatusEl && !isAnalyzingChatWithAI) aiStatusEl.classList.add('hidden');
         }
 
         function blobToBase64Data(blob) {
@@ -1502,111 +1506,13 @@
             return '';
         }
 
-        function recognizeSpeechFallbackOnce() {
-            return new Promise((resolve) => {
-                const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-                if (!SpeechRec) {
-                    resolve(liveAudioTranscriptBuffer || '');
-                    return;
-                }
-
-                let settled = false;
-                const finish = (val) => {
-                    if (settled) return;
-                    settled = true;
-                    resolve(String(val || liveAudioTranscriptBuffer || '').trim());
-                };
-
-                try {
-                    const rec = new SpeechRec();
-                    rec.lang = 'es-CL';
-                    rec.continuous = false;
-                    rec.interimResults = false;
-
-                    const timer = setTimeout(() => {
-                        try { rec.stop(); } catch (e) {}
-                        finish(liveAudioTranscriptBuffer || '');
-                    }, 3000);
-
-                    rec.onresult = (event) => {
-                        clearTimeout(timer);
-                        const txt = event.results?.[0]?.[0]?.transcript || '';
-                        finish(txt || liveAudioTranscriptBuffer || '');
-                    };
-
-                    rec.onerror = () => {
-                        clearTimeout(timer);
-                        finish(liveAudioTranscriptBuffer || '');
-                    };
-
-                    rec.onend = () => {
-                        clearTimeout(timer);
-                        finish(liveAudioTranscriptBuffer || '');
-                    };
-
-                    rec.start();
-                } catch (e) {
-                    finish(liveAudioTranscriptBuffer || '');
-                }
-            });
-        }
-
-        function startLiveSpeechWhileRecording() {
-            liveAudioTranscriptBuffer = '';
-            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechRec) return;
-
-            try {
-                const rec = new SpeechRec();
-                rec.lang = 'es-CL';
-                rec.continuous = true;
-                rec.interimResults = true;
-                rec.onresult = (event) => {
-                    let finalAndInterim = '';
-                    for (let i = 0; i < event.results.length; i++) {
-                        const txt = event.results[i]?.[0]?.transcript || '';
-                        if (txt) finalAndInterim += (finalAndInterim ? ' ' : '') + txt.trim();
-                    }
-                    if (finalAndInterim.trim()) {
-                        liveAudioTranscriptBuffer = finalAndInterim.trim();
-                    }
-                };
-                rec.onerror = () => {};
-                rec.onend = () => {};
-                activeAudioSpeechRecognition = rec;
-                rec.start();
-            } catch (e) {}
-        }
-
-        async function recordAudioMessageForChat() {
-            const audioBtn = document.getElementById('btn-chat-audio-send');
-            const audioLabel = document.getElementById('label-chat-audio');
-
-            if (activeMediaRecorder && activeMediaRecorder.state === 'recording') {
-                if (activeAudioSpeechRecognition) {
-                    try {
-                        activeAudioSpeechRecognition.stop();
-                    } catch (e) {}
-                }
-                activeMediaRecorder.stop();
-                return;
-            }
-
-            liveAudioTranscriptBuffer = '';
-
+        function recordWithMediaRecorderFallback(audioBtn, audioLabel) {
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
-                const liveText = await recognizeSpeechFallbackOnce();
-                if (liveText) {
-                    await processIncomingChatText(liveText, true, '');
-                    return;
-                }
-                const msg = 'Este navegador no permite grabar audio directo aquí. Escribe tu mensaje en el cuadro de texto.';
-                addChatMessage('bot', msg, true);
+                addChatMessage('bot', 'Este navegador no admite dictado ni grabación de audio aquí. Escribe tu mensaje en el cuadro de texto.', true);
                 return;
             }
 
-            try {
-                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
                 activeMicStream = stream;
                 recordedAudioChunks = [];
 
@@ -1618,8 +1524,6 @@
                     : new MediaRecorder(stream);
 
                 activeMediaRecorder = recorder;
-                startLiveSpeechWhileRecording();
-
                 if (audioBtn) audioBtn.classList.add('ring-2', 'ring-amber-300', 'bg-red-700');
                 if (audioLabel) audioLabel.textContent = 'Detener y enviar';
                 showToast('Grabando audio... toca "Detener y enviar" al terminar');
@@ -1634,51 +1538,17 @@
                     const mimeUsed = recorder.mimeType || preferredMime || 'audio/webm';
                     const audioBlob = new Blob(recordedAudioChunks, { type: mimeUsed });
                     const audioUrl = URL.createObjectURL(audioBlob);
-                    const capturedLiveText = liveAudioTranscriptBuffer;
-
-                    if (activeAudioSpeechRecognition) {
-                        try {
-                            activeAudioSpeechRecognition.stop();
-                        } catch (e) {}
-                        activeAudioSpeechRecognition = null;
-                    }
-                    if (activeMicStream) {
-                        try {
-                            activeMicStream.getTracks().forEach((t) => t.stop());
-                        } catch (e) {}
-                        activeMicStream = null;
-                    }
-                    activeMediaRecorder = null;
-
-                    if (audioBtn) audioBtn.classList.remove('ring-2', 'ring-amber-300', 'bg-red-700');
-                    if (audioLabel) audioLabel.textContent = 'Mandar audio';
+                    cleanupMicResources();
 
                     if (audioBlob.size < 200) {
-                        addChatMessage('bot', 'El audio fue muy breve o vacío. Intenta grabar de nuevo o escribe tu mensaje.', true);
+                        addChatMessage('bot', 'El audio fue muy breve. Intenta de nuevo o escribe tu mensaje.', true);
                         return;
                     }
 
-                    lastAudioTurn = true;
-                    isAnalyzingChatWithAI = true;
-                    const aiStatusEl = document.getElementById('disability-chat-ai-status');
-                    const aiStatusTextEl = document.getElementById('disability-chat-ai-status-text');
-                    if (aiStatusTextEl) aiStatusTextEl.textContent = 'Transcribiendo y analizando audio...';
-                    if (aiStatusEl) aiStatusEl.classList.remove('hidden');
-
-                    let transcript = capturedLiveText || '';
-                    if (!transcript) {
-                        try {
-                            transcript = await transcribeRecordedAudioWithGemini(audioBlob, mimeUsed);
-                        } catch (err) {
-                            transcript = '';
-                        }
-                    }
-
-                    isAnalyzingChatWithAI = false;
-                    if (aiStatusEl) aiStatusEl.classList.add('hidden');
-                    liveAudioTranscriptBuffer = '';
-
-                    if (!transcript) {
+                    const transcript = await transcribeRecordedAudioWithGemini(audioBlob, mimeUsed);
+                    if (transcript) {
+                        await processIncomingChatText(transcript, true, audioUrl);
+                    } else {
                         const time = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
                         chatHistory.push({
                             sender: 'user',
@@ -1688,37 +1558,115 @@
                             time
                         });
                         renderChatMessages();
-
-                        addChatMessage(
-                            'bot',
-                            'Recibí tu audio y quedó guardado para el Centro Regulador. Este navegador no convirtió el audio a texto automáticamente: escribe aquí lo que dijiste o toca "Mandar audio" hablando más cerca del micrófono.',
-                            true
-                        );
-
-                        const chatInput = document.getElementById('disability-chat-input');
-                        if (chatInput) {
-                            chatInput.placeholder = 'Escribe aquí lo que dijiste en el audio y presiona Enviar...';
-                            chatInput.focus();
-                        }
-                        return;
+                        addChatMessage('bot', 'Audio adjuntado. Escribe también aquí lo que dijiste si deseas completarlo en texto.', true);
                     }
-
-                    await processIncomingChatText(transcript, true, audioUrl);
                 };
 
                 recorder.start(250);
+            }).catch(() => {
+                cleanupMicResources();
+                addChatMessage('bot', 'No se pudo acceder al micrófono. Revisa los permisos del navegador o escribe tu mensaje aquí.', true);
+            });
+        }
+
+        async function recordAudioMessageForChat() {
+            const audioBtn = document.getElementById('btn-chat-audio-send');
+            const audioLabel = document.getElementById('label-chat-audio');
+            const aiStatusEl = document.getElementById('disability-chat-ai-status');
+            const aiStatusTextEl = document.getElementById('disability-chat-ai-status-text');
+
+            if (activeMediaRecorder && activeMediaRecorder.state === 'recording') {
+                activeMediaRecorder.stop();
+                return;
+            }
+
+            if (isRecordingChatDictation && activeAudioSpeechRecognition) {
+                try {
+                    activeAudioSpeechRecognition.stop();
+                } catch (e) {}
+                return;
+            }
+
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRec) {
+                recordWithMediaRecorderFallback(audioBtn, audioLabel);
+                return;
+            }
+
+            stopVoiceRecognition();
+            try {
+                if (typeof window.speechSynthesis !== 'undefined') {
+                    window.speechSynthesis.cancel();
+                }
+            } catch (e) {}
+
+            liveAudioTranscriptBuffer = '';
+            let finalTranscript = '';
+
+            try {
+                const rec = new SpeechRec();
+                rec.lang = 'es-CL';
+                const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+                rec.continuous = !isMobileDevice;
+                rec.interimResults = true;
+                rec.maxAlternatives = 1;
+
+                activeAudioSpeechRecognition = rec;
+                isRecordingChatDictation = true;
+
+                if (audioBtn) audioBtn.classList.add('ring-2', 'ring-amber-300', 'bg-red-700');
+                if (audioLabel) audioLabel.textContent = 'Detener y enviar';
+                if (aiStatusTextEl) aiStatusTextEl.textContent = 'Escuchando tu voz... habla ahora';
+                if (aiStatusEl) aiStatusEl.classList.remove('hidden');
+
+                rec.onresult = (event) => {
+                    let interim = '';
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        const part = event.results[i]?.[0]?.transcript || '';
+                        if (event.results[i].isFinal) {
+                            finalTranscript += (finalTranscript ? ' ' : '') + part.trim();
+                        } else {
+                            interim += (interim ? ' ' : '') + part.trim();
+                        }
+                    }
+                    const currentPreview = (finalTranscript + (interim ? ' ' + interim : '')).trim();
+                    if (currentPreview) {
+                        liveAudioTranscriptBuffer = currentPreview;
+                        if (aiStatusTextEl) {
+                            aiStatusTextEl.textContent = `Escuchando: "${currentPreview}"`;
+                        }
+                    }
+                };
+
+                rec.onerror = (ev) => {
+                    const errType = ev?.error || '';
+                    cleanupMicResources();
+                    if (errType === 'not-allowed' || errType === 'service-not-allowed') {
+                        addChatMessage('bot', 'Permiso de micrófono bloqueado en Chrome. Toca el ícono de candado/ajustes junto a la dirección web para permitir el micrófono.', true);
+                    } else if (errType === 'no-speech') {
+                        addChatMessage('bot', 'No escuché voz. Toca "Mandar audio" y habla claro cerca del micrófono.', true);
+                    } else {
+                        recordWithMediaRecorderFallback(audioBtn, audioLabel);
+                    }
+                };
+
+                rec.onend = async () => {
+                    const spokenText = (finalTranscript || liveAudioTranscriptBuffer || '').trim();
+                    cleanupMicResources();
+                    liveAudioTranscriptBuffer = '';
+
+                    if (!spokenText) {
+                        addChatMessage('bot', 'No alcancé a captar palabras. Toca "Mandar audio" e inténtalo de nuevo hablando cerca del micrófono.', true);
+                        return;
+                    }
+
+                    await processIncomingChatText(spokenText, true, '');
+                };
+
+                rec.start();
             } catch (err) {
                 cleanupMicResources();
-                const liveFallback = await recognizeSpeechFallbackOnce();
-                if (liveFallback) {
-                    await processIncomingChatText(liveFallback, true, '');
-                    return;
-                }
-                const isDenied = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
-                const msg = isDenied
-                    ? 'Permiso de micrófono bloqueado en el navegador. Permite el micrófono o escribe tu mensaje aquí.'
-                    : 'No se pudo acceder al micrófono. Revisa que el sitio use HTTPS o escribe tu mensaje en el chat.';
-                addChatMessage('bot', msg, true);
+                recordWithMediaRecorderFallback(audioBtn, audioLabel);
             }
         }
 
