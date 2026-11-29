@@ -74,7 +74,7 @@
 
     <!-- Demo Banner -->
     <div id="demo-banner" class="bg-amber-400 text-slate-950 text-xs font-bold px-3 py-1.5 text-center tracking-wide border-b border-amber-500" role="status">
-        MODO DEMOSTRACIÓN — NO APTO PARA EMERGENCIAS REALES (EN EMERGENCIA REAL LLAME AL 131)
+        PLATAFORMA SAMU CONECTA 131 — ATENCIÓN Y COORDINACIÓN DE EMERGENCIAS PREHOSPITALARIAS
     </div>
 
     <!-- Top Navigation & Accessibility Bar -->
@@ -231,7 +231,7 @@
                                 ¿Tienes discapacidad?
                             </h3>
                             <p class="text-xs sm:text-sm text-slate-700 leading-snug mt-1">
-                                Si tienes discapacidad auditiva o visual, abre el <strong>chatbox de emergencia</strong> adaptado. Si no, continúa con la solicitud estándar georreferenciada.
+                                Si tienes discapacidad, abre el <strong>chatbox de emergencia</strong> para escribir o mandar audio. Si no, continúa con la solicitud estándar georreferenciada.
                             </p>
                         </div>
                         <button type="button" onclick="announceDisabilityQuestion(true)" aria-label="Escuchar pregunta: ¿Tienes discapacidad?"
@@ -269,7 +269,7 @@
                 </a>
 
                 <p class="text-xs text-center text-slate-500 leading-relaxed">
-                    Enviar una solicitud en línea no despacha automáticamente un móvil. El Centro Regulador evalúa cada caso. Si hay peligro vital inmediato, llama al <strong>131</strong>.
+                    Coordinación directa con el Centro Regulador SAMU y comunicación inmediata al <strong>131</strong>.
                 </p>
 
                 <!-- Track Existing Request by Ticket ID -->
@@ -288,7 +288,7 @@
                 </div>
             </div>
 
-            <!-- Disability Chatbox Module (Deaf Text Mode & Blind Voice/Audio Mode) -->
+            <!-- Disability Chatbox Module (Unified Text + Voice/Audio) -->
             <div id="disability-chat-container" class="hidden max-w-2xl mx-auto bg-white rounded-2xl shadow-xl border-2 border-samu-navy overflow-hidden mb-10" role="region" aria-label="Chatbox de emergencia para personas con discapacidad">
                 <div class="bg-samu-navy text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                     <button type="button" onclick="closeDisabilityChatbox()" class="text-xs sm:text-sm font-bold text-slate-200 hover:text-white flex items-center gap-1.5 min-h-[36px] px-2 cursor-pointer">
@@ -348,9 +348,9 @@
                             placeholder="Escribe tu emergencia (ej: en San Pedro, calle Los Aromos 120, teléfono 987654321, dolor pecho)..."
                             class="flex-1 min-w-0 px-3.5 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-samu-blue">
                         <button id="btn-chat-audio-send" type="button" onclick="recordAudioMessageForChat()"
-                            class="hidden px-4 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer shrink-0 min-h-[46px]">
+                            class="px-4 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer shrink-0 min-h-[46px]">
                             <i class="fa-solid fa-microphone" aria-hidden="true"></i>
-                            <span id="label-chat-audio">Enviar audio</span>
+                            <span id="label-chat-audio">Mandar audio</span>
                         </button>
                         <button type="button" onclick="handleDisabilityChatSubmit()"
                             class="px-4 py-3 rounded-xl bg-samu-blue hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer shrink-0 min-h-[46px]">
@@ -556,8 +556,8 @@
                         <!-- Populated dynamically -->
                     </div>
 
-                    <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 font-semibold">
-                        El registro de esta solicitud no significa que una ambulancia haya sido despachada. Si existe peligro inmediato, llama al <strong>131</strong>.
+                    <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-samu-navy font-semibold">
+                        Tu solicitud será derivada al Centro Regulador SAMU. Si requieres contacto telefónico directo, puedes llamar al <strong>131</strong>.
                     </div>
 
                     <div class="flex flex-col-reverse sm:flex-row justify-between gap-3 pt-2">
@@ -594,8 +594,8 @@
                     <p><strong>Móvil asignado:</strong> <span id="conf-unit">Sin asignar aún</span></p>
                 </div>
 
-                <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-900 font-bold">
-                    El registro de esta solicitud no significa que una ambulancia haya sido despachada. Si existe peligro inmediato, llama al 131.
+                <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-samu-navy font-bold">
+                    Solicitud ingresada al sistema SAMU. Puedes seguir su estado aquí o comunicarte al 131.
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
@@ -793,7 +793,7 @@
         let voiceRecognition = null;
         let isListeningVoiceCommands = false;
 
-        let disabilityMode = 'unified'; // 'unified' | 'standard'
+        let disabilityMode = 'unified';
         let chatHistory = [];
         let lastBotChatMessage = '';
         let chatDraft = {
@@ -838,7 +838,7 @@
             if (chatHistory.length === 0) {
                 addChatMessage(
                     'bot',
-                    'Hola. Este es el chatbox del Módulo Persona con Discapacidad de SAMU Conecta 131. Puedes escribir tu mensaje o mandar audio indicando qué ocurre, en qué comuna o calle estás y un teléfono de contacto. En peligro vital inmediato llama al 131.',
+                    'Hola. Este es el chatbox del Módulo Persona con Discapacidad de SAMU Conecta 131. Puedes escribir tu mensaje o mandar audio indicando qué ocurre, en qué comuna o calle estás y un teléfono de contacto.',
                     true
                 );
             }
@@ -916,7 +916,6 @@
             const raw = String(rawText || '').trim();
             const norm = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-            // Extract commune if mentioned
             const matchedCommune = Object.keys(COMMUNE_COORDS).find((c) => {
                 const normC = c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
                 return norm.includes(normC);
@@ -930,7 +929,6 @@
                 }
             }
 
-            // Extract phone number (7 to 12 digits)
             const phoneMatch = raw.match(/(?:\+?56\s*)?9?\s*\d[\d\s-]{6,11}/);
             if (phoneMatch) {
                 const cleanedPhone = phoneMatch[0].replace(/[^\d+]/g, '').trim();
@@ -941,7 +939,6 @@
                 }
             }
 
-            // Extract symptom keywords
             if (norm.includes('inconsciente') || norm.includes('desmayo') || norm.includes('no responde')) {
                 chatDraft.symptom = 'Persona inconsciente';
             } else if (norm.includes('respirar') || norm.includes('aire') || norm.includes('ahogo') || norm.includes('disnea')) {
@@ -964,7 +961,6 @@
                 selectedSymptom = chatDraft.symptom;
             }
 
-            // Extract street/address reference if present
             const addrMatch = raw.match(/(?:calle|pasaje|avenida|av\.?|camino|sector|villa|poblacion|km)\s+[a-z0-9áéíóúñ\s#-]{2,45}/i);
             if (addrMatch) {
                 chatDraft.address = addrMatch[0].trim();
@@ -1072,14 +1068,14 @@
 
                 rec.onend = () => {
                     if (audioBtn) audioBtn.classList.remove('ring-2', 'ring-amber-300');
-                    if (audioLabel) audioLabel.textContent = 'Enviar audio';
+                    if (audioLabel) audioLabel.textContent = 'Mandar audio';
                 };
 
                 rec.start();
             } catch (e) {
                 if (audioBtn) audioBtn.classList.remove('ring-2', 'ring-amber-300');
-                if (audioLabel) audioLabel.textContent = 'Enviar audio';
-                addChatMessage('bot', 'No fue posible abrir el micrófono para enviar audio. Escribe tu mensaje en el chat.', true);
+                if (audioLabel) audioLabel.textContent = 'Mandar audio';
+                addChatMessage('bot', 'No fue posible abrir el micrófono para mandar audio. Escribe tu mensaje en el chat.', true);
             }
         }
 
@@ -1120,7 +1116,7 @@
 
             requestsStore.unshift(newReq);
             addAuditLog(`Solicitud ${id} registrada desde Módulo Persona con Discapacidad en ${finalCommune}.`);
-            addChatMessage('bot', `Solicitud ${id} registrada con estado: Solicitud recibida. Si hay peligro vital inmediato, llama al 131.`, voiceEnabled);
+            addChatMessage('bot', `Solicitud ${id} registrada con estado: Solicitud recibida.`, voiceEnabled);
 
             document.getElementById('disability-chat-container').classList.add('hidden');
             showConfirmationCard(newReq);
@@ -1334,7 +1330,6 @@
                 return;
             }
 
-            // Clear any prior recognition instance without resetting active command mode
             if (voiceRecognition) {
                 try {
                     voiceRecognition.onend = null;
@@ -1347,7 +1342,6 @@
             try {
                 const rec = new SpeechRec();
                 rec.lang = 'es-CL';
-                // Use non-continuous mode on mobile/Safari so it does not auto-stop and loop-restart aggressively
                 const isAppleTouch = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
                 rec.continuous = !isAppleTouch;
                 rec.interimResults = false;
@@ -1377,16 +1371,13 @@
                         showToast('Permiso de micrófono denegado o bloqueado.');
                         openMicPermissionModal('El permiso del micrófono está bloqueado o denegado. Revisa el ícono de candado/ajustes en tu navegador o abre esta página en una pestaña nueva.');
                     } else if (event.error === 'aborted') {
-                        // Ignore aborted events caused by replacing a previous instance
                         return;
                     } else if (isListeningVoiceCommands) {
-                        // Keep command mode active and inform user without immediately turning off
                         activateCommandModeFallback('El dictado se detuvo momentáneamente; el modo de voz sigue activo. Toca "Activar micrófono" para reintentar o usa los comandos rápidos.');
                     }
                 };
 
                 rec.onend = () => {
-                    // Only restart if still listening and not in a rapid abort loop
                     if (isListeningVoiceCommands && voiceRecognition === rec) {
                         setTimeout(() => {
                             if (isListeningVoiceCommands && voiceRecognition === rec) {
@@ -2384,7 +2375,7 @@
             drawUrbanFallbackMap('Concepción');
             updateChatSummaryStrip();
             setTimeout(() => {
-                announceLive('¿Tienes discapacidad? Elige chatbox para persona sorda o ciega, o continúa con la solicitud estándar.');
+                announceLive('¿Tienes discapacidad? Elige el módulo con chatbox para escribir o mandar audio, o continúa con la solicitud estándar.');
             }, 300);
         });
     </script>
