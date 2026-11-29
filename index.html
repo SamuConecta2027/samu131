@@ -1385,14 +1385,15 @@
             const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
             const base64Audio = await blobToBase64Data(audioBlob);
             const rawMime = (mimeType || audioBlob.type || 'audio/webm').split(';')[0].trim().toLowerCase();
-            const cleanMime = rawMime || 'audio/webm';
+            // Normaliza formatos habituales de grabadora en navegador para Gemini
+            const cleanMime = rawMime.startsWith('audio/') ? rawMime : 'audio/webm';
 
             const payload = {
                 contents: [
                     {
                         role: "user",
                         parts: [
-                            { text: "Escucha este audio de emergencia médica en español y devuelve únicamente la transcripción hablada literal, sin comentarios extra." },
+                            { text: "Transcribe exactamente lo que se dice en este audio de emergencia en español. Responde solo con el texto hablado." },
                             {
                                 inlineData: {
                                     mimeType: cleanMime,
@@ -1464,6 +1465,42 @@
             return '';
         }
 
+        function recognizeSpeechFallbackOnce() {
+            return new Promise((resolve) => {
+                const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!SpeechRec) {
+                    resolve('');
+                    return;
+                }
+                try {
+                    const rec = new SpeechRec();
+                    rec.lang = 'es-CL';
+                    rec.interimResults = false;
+                    rec.maxAlternatives = 1;
+                    let settled = false;
+                    const done = (val) => {
+                        if (!settled) {
+                            settled = true;
+                            resolve(String(val || '').trim());
+                        }
+                    };
+                    rec.onresult = (ev) => {
+                        const txt = ev?.results?.[0]?.[0]?.transcript || '';
+                        done(txt);
+                    };
+                    rec.onerror = () => done('');
+                    rec.onend = () => done('');
+                    rec.start();
+                    setTimeout(() => {
+                        try { rec.stop(); } catch (e) {}
+                        done('');
+                    }, 5000);
+                } catch (e) {
+                    resolve('');
+                }
+            });
+        }
+
         async function recordAudioMessageForChat() {
             const audioBtn = document.getElementById('btn-chat-audio-send');
             const audioLabel = document.getElementById('label-chat-audio');
@@ -1475,6 +1512,11 @@
             }
 
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+                const liveText = await recognizeSpeechFallbackOnce();
+                if (liveText) {
+                    await processIncomingChatText(liveText, true, '');
+                    return;
+                }
                 const msg = 'Este navegador no permite grabar audio directo aquí. Escribe tu mensaje en el cuadro de texto.';
                 addChatMessage('bot', msg, true);
                 return;
@@ -1546,14 +1588,14 @@
                         chatHistory.push({
                             sender: 'user',
                             channel: 'audio',
-                            text: 'Audio enviado — no se pudo transcribir automáticamente',
+                            text: `Audio enviado (${(audioBlob.size / 1024).toFixed(1)} KB) — sin transcripción automática`,
                             audioUrl,
                             time
                         });
                         renderChatMessages();
                         addChatMessage(
                             'bot',
-                            'No logré transcribir el audio en este intento. Puedes volver a grabarlo hablando cerca del micrófono o escribir aquí mismo qué ocurre, tu comuna o dirección y teléfono.',
+                            'No se pudo transcribir el audio automáticamente (puede deberse a conexión, duración del audio o límite de respuesta). Tu audio quedó adjunto; también puedes escribir lo ocurrido en el chat.',
                             true
                         );
                         return;
