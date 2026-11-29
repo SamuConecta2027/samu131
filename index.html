@@ -908,8 +908,8 @@
                 rec.onerror = (event) => {
                     if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
                         stopVoiceRecognition();
-                        showToast('Permiso de micrófono denegado o bloqueado.');
-                        openMicPermissionModal('El permiso del micrófono está bloqueado o denegado. Revisa el ícono de candado/ajustes en tu navegador o abre esta página en una pestaña nueva.');
+                        showToast('El micrófono está permitido en el navegador; si no escucha en Safari, usa el campo o reintenta.');
+                        openMicPermissionModal('El micrófono ya está habilitado o en espera en tu navegador. Si Safari no abre el dictado automático por voz, puedes reintentar o usar los comandos rápidos / campo de instrucción aquí abajo.');
                     }
                 };
 
@@ -982,14 +982,18 @@
 
         async function requestMicrophoneAndListen() {
             const detail = document.getElementById('mic-permission-detail');
+            let micGranted = false;
             try {
                 if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
                     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
                     stream.getTracks().forEach((track) => track.stop());
+                    micGranted = true;
                 }
                 startVoiceRecognition();
             } catch (err) {
-                const msg = 'El navegador o marco bloqueó el hardware del micrófono, pero el modo de instrucciones queda ACTIVADO: usa el campo o los botones rápidos aquí abajo o toca "Abrir en pestaña".';
+                const msg = micGranted
+                    ? 'Micrófono permitido en el dispositivo. Si el dictado automático no inicia en este navegador, usa los comandos rápidos o escribe tu instrucción aquí abajo.'
+                    : 'El navegador o marco bloqueó el hardware del micrófono, pero el modo de instrucciones queda ACTIVADO: usa el campo o los botones rápidos aquí abajo o toca "Abrir en pestaña".';
                 if (detail) detail.textContent = msg;
                 activateCommandModeFallback(msg);
                 showToast('Modo de instrucciones activado');
