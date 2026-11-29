@@ -1673,9 +1673,6 @@
                             transcript = '';
                         }
                     }
-                    if (!transcript) {
-                        transcript = await recognizeSpeechFallbackOnce();
-                    }
 
                     isAnalyzingChatWithAI = false;
                     if (aiStatusEl) aiStatusEl.classList.add('hidden');
@@ -1686,27 +1683,37 @@
                         chatHistory.push({
                             sender: 'user',
                             channel: 'audio',
-                            text: `Audio adjunto (${(audioBlob.size / 1024).toFixed(1)} KB)`,
+                            text: `Audio grabado (${(audioBlob.size / 1024).toFixed(1)} KB)`,
                             audioUrl,
                             time
                         });
                         renderChatMessages();
+
+                        addChatMessage(
+                            'bot',
+                            'Recibí tu audio y quedó guardado para el Centro Regulador. Este navegador no convirtió el audio a texto automáticamente: escribe aquí lo que dijiste o toca "Mandar audio" hablando más cerca del micrófono.',
+                            true
+                        );
 
                         const chatInput = document.getElementById('disability-chat-input');
                         if (chatInput) {
                             chatInput.placeholder = 'Escribe aquí lo que dijiste en el audio y presiona Enviar...';
                             chatInput.focus();
                         }
-                        showToast('Audio adjunto. Puedes escribir lo dicho y presionar Enviar.');
                         return;
                     }
 
                     await processIncomingChatText(transcript, true, audioUrl);
                 };
 
-                recorder.start();
+                recorder.start(250);
             } catch (err) {
                 cleanupMicResources();
+                const liveFallback = await recognizeSpeechFallbackOnce();
+                if (liveFallback) {
+                    await processIncomingChatText(liveFallback, true, '');
+                    return;
+                }
                 const isDenied = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
                 const msg = isDenied
                     ? 'Permiso de micrófono bloqueado en el navegador. Permite el micrófono o escribe tu mensaje aquí.'
