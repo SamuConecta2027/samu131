@@ -341,7 +341,7 @@
                     <div id="disability-chat-messages" class="h-64 overflow-y-auto p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5" aria-live="polite"></div>
                     <p id="disability-chat-ai-status" class="hidden text-xs font-bold text-samu-blue flex items-center gap-1.5" role="status">
                         <i class="fa-solid fa-sparkles fa-beat" aria-hidden="true"></i>
-                        <span id="disability-chat-ai-status-text">Interpretando emergencia con IA...</span>
+                        <span id="disability-chat-ai-status-text">Procesando mensaje...</span>
                     </p>
 
                     <!-- Selector de ubicación dentro del chatbox -->
@@ -1241,80 +1241,6 @@
             updateChatSummaryStrip();
         }
 
-        async function interpretEmergencyWithGemini(userMessage) {
-            const apiKey = "";
-            if (!apiKey) return null;
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-
-            const systemPrompt = [
-                "Eres un asistente de triaje y comunicación de emergencia SAMU 131 en Chile (regiones de Concepción y Arauco).",
-                "Analiza el mensaje del usuario (escrito o transcrito de audio) y extrae los datos de emergencia de forma precisa.",
-                "Comunas válidas si se mencionan: Concepción, Talcahuano, Hualpén, Penco, Tomé, Florida, Hualqui, Chiguayante, San Pedro de la Paz, Coronel, Lota, Santa Juana, Arauco, Curanilahue, Lebu, Los Álamos, Cañete, Contulmo, Tirúa.",
-                "Motivos válidos: Persona inconsciente, Dificultad respiratoria, Dolor intenso en el pecho, Accidente de tránsito, Caída o traumatismo, Convulsiones, Sangrado importante, Otra emergencia.",
-                "Redacta en assistantReply una respuesta breve, clara y empática en español chileno que confirme lo entendido y pida amablemente solo lo que falte."
-            ].join(" ");
-
-            const payload = {
-                contents: [
-                    {
-                        role: "user",
-                        parts: [
-                            { text: `Datos actuales conocidos: comuna=${chatDraft.commune}, dirección=${chatDraft.address || 'no indicada'}, teléfono=${chatDraft.phone || 'no indicado'}, motivo=${chatDraft.symptom || 'no indicado'}. Nuevo mensaje del usuario: "${userMessage}"` }
-                        ]
-                    }
-                ],
-                systemInstruction: {
-                    parts: [{ text: systemPrompt }]
-                },
-                generationConfig: {
-                    responseMimeType: "application/json",
-                    responseSchema: {
-                        type: "OBJECT",
-                        properties: {
-                            commune: { type: "STRING" },
-                            address: { type: "STRING" },
-                            phone: { type: "STRING" },
-                            symptom: { type: "STRING" },
-                            clinicalSummary: { type: "STRING" },
-                            assistantReply: { type: "STRING" }
-                        },
-                        required: ["assistantReply"]
-                    }
-                }
-            };
-
-            const delays = [1000, 2000, 4000];
-            for (let attempt = 0; attempt <= delays.length; attempt++) {
-                try {
-                    const response = await fetch(apiUrl, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(payload)
-                    });
-
-                    if (!response.ok) {
-                        if ((response.status === 429 || response.status >= 500) && attempt < delays.length) {
-                            await new Promise((r) => setTimeout(r, delays[attempt]));
-                            continue;
-                        }
-                        return null;
-                    }
-
-                    const result = await response.json();
-                    const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-                    if (!rawJson) return null;
-                    return JSON.parse(rawJson);
-                } catch (err) {
-                    if (attempt < delays.length) {
-                        await new Promise((r) => setTimeout(r, delays[attempt]));
-                        continue;
-                    }
-                    return null;
-                }
-            }
-            return null;
-        }
-
         function buildAssistantReply(aiData = null) {
             if (aiData && aiData.assistantReply && String(aiData.assistantReply).trim()) {
                 return String(aiData.assistantReply).trim();
@@ -1355,7 +1281,7 @@
             if (aiStatusTextEl) aiStatusTextEl.textContent = 'Procesando texto localmente (demo sin IA)...';
             if (aiStatusEl) aiStatusEl.classList.remove('hidden');
 
-            const aiData = await interpretEmergencyWithGemini(clean);
+            const aiData = null; // Respuestas locales, sin API externa.
 
             isAnalyzingChatWithAI = false;
             if (aiStatusEl) aiStatusEl.classList.add('hidden');
@@ -1423,284 +1349,126 @@
             if (aiStatusEl && !isAnalyzingChatWithAI) aiStatusEl.classList.add('hidden');
         }
 
-        function blobToBase64Data(blob) {
-            return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onloadend = () => {
-                    const res = String(reader.result || '');
-                    const idx = res.indexOf(',');
-                    resolve(idx >= 0 ? res.slice(idx + 1) : res);
-                };
-                reader.onerror = reject;
-                reader.readAsDataURL(blob);
-            });
+        // Whisper multilingüe local: no requiere clave ni envía audio a una API.
+        let whisperPromise = null;
+        let audioBusy = false;
+        function setAudioStatus(text, visible = true) {
+            const status = document.getElementById('disability-chat-ai-status');
+            const label = document.getElementById('disability-chat-ai-status-text');
+            if (label) label.textContent = text;
+            if (status) status.classList.toggle('hidden', !visible);
         }
-
-        async function transcribeRecordedAudioWithGemini(audioBlob, mimeType) {
-            const apiKey = "";
-            if (!apiKey) return '';
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-            const base64Audio = await blobToBase64Data(audioBlob);
-            const rawMime = (mimeType || audioBlob.type || 'audio/webm').split(';')[0].trim().toLowerCase();
-            const cleanMime = rawMime.startsWith('audio/') ? rawMime : 'audio/webm';
-
-            const payload = {
-                contents: [
-                    {
-                        role: "user",
-                        parts: [
-                            { text: "Transcribe exactamente lo que se dice en este audio de emergencia en español. Responde solo con el texto hablado." },
-                            {
-                                inlineData: {
-                                    mimeType: cleanMime,
-                                    data: base64Audio
-                                }
+        async function getWhisper() {
+            if (!whisperPromise) {
+                whisperPromise = (async () => {
+                    setAudioStatus('Preparando Whisper local. Primera descarga del modelo...');
+                    const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');
+                    env.allowLocalModels = false;
+                    env.backends.onnx.wasm.numThreads = 1;
+                    return pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', {
+                        device: 'wasm', dtype: 'q8',
+                        progress_callback: p => {
+                            if (p.status === 'progress' && Number.isFinite(p.progress)) {
+                                setAudioStatus('Descargando modelo: ' + Math.round(p.progress) + '% del archivo actual');
                             }
-                        ]
-                    }
-                ],
-                generationConfig: {
-                    temperature: 0.1,
-                    responseMimeType: "application/json",
-                    responseSchema: {
-                        type: "OBJECT",
-                        properties: {
-                            transcript: { type: "STRING" }
-                        },
-                        required: ["transcript"]
-                    }
-                }
-            };
-
-            const delays = [800, 1600, 3000];
-            for (let attempt = 0; attempt <= delays.length; attempt++) {
-                try {
-                    const response = await fetch(apiUrl, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(payload)
+                        }
                     });
-
-                    if (!response.ok) {
-                        if ((response.status === 429 || response.status >= 500) && attempt < delays.length) {
-                            await new Promise((r) => setTimeout(r, delays[attempt]));
-                            continue;
-                        }
-                        return '';
-                    }
-
-                    const result = await response.json();
-                    const candidateParts = result?.candidates?.[0]?.content?.parts || [];
-                    const rawText = candidateParts.map((p) => p?.text || '').join(' ').trim();
-                    if (!rawText) return '';
-
-                    try {
-                        const parsed = JSON.parse(rawText);
-                        if (parsed && typeof parsed.transcript === 'string' && parsed.transcript.trim()) {
-                            return parsed.transcript.trim();
-                        }
-                    } catch (jsonErr) {
-                        const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-                        return cleaned;
-                    }
-                    return '';
-                } catch (err) {
-                    if (attempt < delays.length) {
-                        await new Promise((r) => setTimeout(r, delays[attempt]));
-                        continue;
-                    }
-                    return '';
+                })().catch(err => { whisperPromise = null; throw err; });
+            }
+            return whisperPromise;
+        }
+        async function transcribeRecordedAudioLocal(blob) {
+            const Context = window.AudioContext || window.webkitAudioContext;
+            const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+            if (!Context || !Offline) throw new Error('AudioContext no disponible');
+            const ctx = new Context();
+            let decoded;
+            try { decoded = await ctx.decodeAudioData(await blob.arrayBuffer()); }
+            finally { await ctx.close(); }
+            const offline = new Offline(1, Math.max(1, Math.ceil(decoded.duration * 16000)), 16000);
+            const source = offline.createBufferSource();
+            source.buffer = decoded;
+            source.connect(offline.destination);
+            source.start();
+            const pcm = (await offline.startRendering()).getChannelData(0);
+            const transcriber = await getWhisper();
+            setAudioStatus('Transcribiendo audio en este dispositivo...');
+            const result = await transcriber(pcm, { language: 'spanish', task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 });
+            return String(result?.text || '').trim();
+        }
+        function updateRecordedMessage(message, text) {
+            message.text = text;
+            // Actualizar también la copia de la solicitud si fue registrada durante la transcripción.
+            for (const request of requestsStore) {
+                for (const m of (request.chatMessages || [])) {
+                    if (m.audioUrl === message.audioUrl) m.text = text;
                 }
             }
-            return '';
+            renderChatMessages();
+            renderDispatchBoard();
         }
-
-        function recordWithMediaRecorderFallback(audioBtn, audioLabel) {
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
-                addChatMessage('bot', 'Este navegador no admite dictado ni grabación de audio aquí. Escribe tu mensaje en el cuadro de texto.', true);
-                return;
-            }
-
-            navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
-                activeMicStream = stream;
-                recordedAudioChunks = [];
-
-                const preferredMime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']
-                    .find((m) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
-
-                const recorder = preferredMime
-                    ? new MediaRecorder(stream, { mimeType: preferredMime })
-                    : new MediaRecorder(stream);
-
-                activeMediaRecorder = recorder;
-                if (audioBtn) audioBtn.classList.add('ring-2', 'ring-amber-300', 'bg-red-700');
-                if (audioLabel) audioLabel.textContent = 'Detener y enviar';
-                showToast('Grabando audio... toca "Detener y enviar" al terminar');
-
-                recorder.ondataavailable = (ev) => {
-                    if (ev.data && ev.data.size > 0) {
-                        recordedAudioChunks.push(ev.data);
-                    }
-                };
-
-                recorder.onstop = async () => {
-                    const mimeUsed = recorder.mimeType || preferredMime || 'audio/webm';
-                    const audioBlob = new Blob(recordedAudioChunks, { type: mimeUsed });
-                    const audioUrl = URL.createObjectURL(audioBlob);
-                    cleanupMicResources();
-
-                    if (audioBlob.size < 200) {
-                        addChatMessage('bot', 'El audio fue muy breve. Intenta de nuevo o escribe tu mensaje.', true);
-                        return;
-                    }
-
-                    const transcript = await transcribeRecordedAudioWithGemini(audioBlob, mimeUsed);
-                    if (transcript) {
-                        await processIncomingChatText(transcript, true, audioUrl);
-                    } else {
-                        const time = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
-                        chatHistory.push({
-                            sender: 'user',
-                            channel: 'audio',
-                            text: `Audio grabado (${(audioBlob.size / 1024).toFixed(1)} KB)`,
-                            audioUrl,
-                            time
-                        });
-                        renderChatMessages();
-                        addChatMessage('bot', 'Audio adjuntado. Escribe también aquí lo que dijiste si deseas completarlo en texto.', true);
-                    }
-                };
-
-                recorder.start(250);
-            }).catch(() => {
-                cleanupMicResources();
-                addChatMessage('bot', 'No se pudo acceder al micrófono. Revisa los permisos del navegador o escribe tu mensaje aquí.', true);
-            });
-        }
-
         async function recordAudioMessageForChat() {
-            const audioBtn = document.getElementById('btn-chat-audio-send');
-            const audioLabel = document.getElementById('label-chat-audio');
-            const aiStatusEl = document.getElementById('disability-chat-ai-status');
-            const aiStatusTextEl = document.getElementById('disability-chat-ai-status-text');
-
-            if (activeMediaRecorder && activeMediaRecorder.state === 'recording') {
+            if (activeMediaRecorder?.state === 'recording') {
                 activeMediaRecorder.stop();
                 return;
             }
-
-            if (isRecordingChatDictation && activeAudioSpeechRecognition) {
-                try {
-                    activeAudioSpeechRecognition.stop();
-                } catch (e) {}
+            if (audioBusy) { showToast('Ya hay un audio en procesamiento.'); return; }
+            if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+                showToast('Micrófono no disponible. Usa HTTPS o localhost, o escribe tu mensaje.');
                 return;
             }
-
-            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-            const hasGetUserMedia = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-
-            if (!SpeechRec && !hasGetUserMedia) {
-                recordWithMediaRecorderFallback(audioBtn, audioLabel);
-                return;
-            }
-
+            audioBusy = true;
             stopVoiceRecognition();
+            window.speechSynthesis?.cancel();
+            const audioBtn = document.getElementById('btn-chat-audio-send');
+            const audioLabel = document.getElementById('label-chat-audio');
+            let stream;
             try {
-                if (typeof window.speechSynthesis !== 'undefined') {
-                    window.speechSynthesis.cancel();
-                }
-            } catch (e) {}
-
-            // En Chrome/Android primero solicitamos el permiso del micrófono con getUserMedia
-            // y cerramos ese stream de prueba antes de iniciar SpeechRecognition para evitar
-            // que el navegador muestre "bloqueado" o mantenga ocupado el dispositivo de audio.
-            let micPermissionBlocked = false;
-            if (hasGetUserMedia && /Android/i.test(navigator.userAgent || '')) {
-                try {
-                    const probeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    probeStream.getTracks().forEach((t) => t.stop());
-                } catch (permErr) {
-                    const errName = permErr?.name || '';
-                    if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
-                        micPermissionBlocked = true;
-                    }
-                }
-            }
-
-            if (!SpeechRec || micPermissionBlocked) {
-                recordWithMediaRecorderFallback(audioBtn, audioLabel);
-                if (micPermissionBlocked && !hasGetUserMedia) {
-                    addChatMessage('bot', 'El micrófono está bloqueado en Chrome. Toca el ícono de ajustes junto a la dirección web para permitir el micrófono o escribe aquí tu emergencia.', true);
-                }
-                return;
-            }
-
-            try {
-                const rec = new SpeechRec();
-                rec.lang = 'es-CL';
-                rec.continuous = false;
-                rec.interimResults = true;
-                isRecordingChatDictation = true;
-                liveAudioTranscriptBuffer = '';
-
-                if (audioBtn) audioBtn.classList.add('ring-2', 'ring-amber-300', 'bg-red-700');
-                if (audioLabel) audioLabel.textContent = 'Detener audio';
-                if (aiStatusTextEl) aiStatusTextEl.textContent = 'Escuchando tu voz... habla ahora';
-                if (aiStatusEl) aiStatusEl.classList.remove('hidden');
-
-                rec.onresult = (ev) => {
-                    let interim = '';
-                    let finalText = '';
-                    for (let i = ev.resultIndex; i < ev.results.length; i++) {
-                        const transcript = ev.results[i][0]?.transcript || '';
-                        if (ev.results[i].isFinal) {
-                            finalText += transcript + ' ';
-                        } else {
-                            interim += transcript + ' ';
-                        }
-                    }
-                    if (finalText.trim()) {
-                        liveAudioTranscriptBuffer = (liveAudioTranscriptBuffer + ' ' + finalText).trim();
-                    }
-                    const currentPreview = (liveAudioTranscriptBuffer + ' ' + interim).trim();
-                    if (currentPreview && aiStatusTextEl) {
-                        aiStatusTextEl.textContent = `Escuchado: "${currentPreview}"`;
-                    }
+                stream = await navigator.mediaDevices.getUserMedia({audio:true});
+                activeMicStream = stream;
+                const chunks = [];
+                const recorder = new MediaRecorder(stream);
+                activeMediaRecorder = recorder;
+                recorder.ondataavailable = e => { if(e.data.size) chunks.push(e.data); };
+                recorder.onerror = () => {
+                    recorder.onstop = null;
+                    cleanupMicResources(); audioBusy = false;
+                    setAudioStatus('Falló la grabación. Intenta nuevamente o escribe.');
                 };
-
-                rec.onerror = (ev) => {
-                    const errType = ev?.error || '';
+                recorder.onstop = async () => {
+                    const blob = new Blob(chunks, {type: recorder.mimeType || 'audio/webm'});
                     cleanupMicResources();
-                    if (errType === 'no-speech') {
-                        addChatMessage('bot', 'No escuché voz. Toca "Mandar audio" y habla claro cerca del micrófono.', true);
-                    } else if (hasGetUserMedia) {
-                        recordWithMediaRecorderFallback(audioBtn, audioLabel);
-                    } else if (errType === 'not-allowed' || errType === 'service-not-allowed') {
-                        addChatMessage('bot', 'No se pudo iniciar el dictado en este navegador. Puedes escribir tu emergencia aquí mismo.', true);
-                    } else {
-                        addChatMessage('bot', 'No se pudo capturar voz en este momento. Intenta de nuevo o escribe tu mensaje.', true);
+                    if (!blob.size) { audioBusy = false; setAudioStatus('No se grabó audio.'); return; }
+                    const message = {sender:'user', channel:'audio', text:'Audio original · Transcripción pendiente', audioUrl:URL.createObjectURL(blob), time:new Date().toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})};
+                    chatHistory.push(message);
+                    renderChatMessages();
+                    if(audioLabel) audioLabel.textContent = 'Procesando audio...';
+                    try {
+                        const text = await transcribeRecordedAudioLocal(blob);
+                        if (!text) throw new Error('Sin texto reconocido');
+                        updateRecordedMessage(message, 'Transcripción automática (sin verificar): ' + text);
+                        const input = document.getElementById('disability-chat-input');
+                        if (input && !input.value.trim() && !requestsStore.some(r => r.chatMessages?.some(m => m.audioUrl === message.audioUrl))) input.value = text;
+                        setAudioStatus('Revisa la transcripción y envía el texto corregido para completar la ficha.');
+                    } catch(err) {
+                        console.warn('Whisper local:', err);
+                        updateRecordedMessage(message, 'Audio original · No se pudo transcribir');
+                        setAudioStatus('Audio conservado. Puedes escribir lo ocurrido o registrar la solicitud con los datos requeridos.');
+                    } finally {
+                        audioBusy = false;
+                        if(audioLabel) audioLabel.textContent = 'Mandar audio';
                     }
                 };
-
-                rec.onend = async () => {
-                    const spokenText = liveAudioTranscriptBuffer.trim();
-                    cleanupMicResources();
-                    if (spokenText) {
-                        await processIncomingChatText(spokenText, true);
-                    } else {
-                        addChatMessage('bot', 'No detecté palabras en el audio. Intenta hablar más cerca o escribe tu emergencia aquí.', true);
-                    }
-                };
-
-                activeAudioSpeechRecognition = rec;
-                rec.start();
-            } catch (err) {
-                cleanupMicResources();
-                if (hasGetUserMedia) {
-                    recordWithMediaRecorderFallback(audioBtn, audioLabel);
-                } else {
-                    addChatMessage('bot', 'No se pudo iniciar el micrófono. Escribe tu emergencia en el cuadro de texto.', true);
-                }
+                recorder.start(250);
+                audioBtn?.classList.add('ring-2','ring-amber-300','bg-red-700');
+                if(audioLabel) audioLabel.textContent = 'Detener y enviar';
+                setAudioStatus('Grabando audio...');
+                // Limitar la grabación a dos minutos para evitar consumo excesivo de memoria.
+                setTimeout(() => { if(recorder.state === 'recording') recorder.stop(); }, 120000);
+            } catch(err) {
+                stream?.getTracks().forEach(t=>t.stop());
+                cleanupMicResources(); audioBusy = false;
+                setAudioStatus('No se pudo iniciar el micrófono. Revisa los permisos.');
             }
         }
 
