@@ -336,8 +336,61 @@
                     </div>
                     <p id="disability-chat-ai-status" class="hidden text-xs font-bold text-samu-blue flex items-center gap-1.5" role="status">
                         <i class="fa-solid fa-sparkles fa-beat" aria-hidden="true"></i>
-                        <span>Interpretando emergencia con IA...</span>
+                        <span id="disability-chat-ai-status-text">Interpretando emergencia con IA...</span>
                     </p>
+
+                    <!-- WhatsApp-Style Location Picker Sheet inside Chatbox -->
+                    <div id="chat-location-picker" class="hidden p-3.5 rounded-xl bg-emerald-50/90 border-2 border-emerald-600/40 space-y-3" role="region" aria-label="Enviar ubicación en el chatbox">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-xs font-black uppercase tracking-wider text-emerald-900 flex items-center gap-1.5">
+                                <i class="fa-solid fa-location-dot text-samu-red" aria-hidden="true"></i>
+                                <span>Enviar ubicación (estilo WhatsApp)</span>
+                            </p>
+                            <button type="button" onclick="toggleChatLocationPicker(false)" class="text-xs font-bold text-slate-600 hover:text-slate-900 px-2 py-0.5 rounded cursor-pointer">
+                                Cerrar
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <button type="button" onclick="sendWhatsAppStyleCurrentLocation()"
+                                class="p-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-left font-extrabold text-xs flex items-center gap-2.5 cursor-pointer shadow-sm">
+                                <i class="fa-solid fa-location-crosshairs text-base shrink-0" aria-hidden="true"></i>
+                                <div>
+                                    <p>Ubicación actual en tiempo real</p>
+                                    <p id="chat-live-coords-preview" class="text-[11px] font-mono text-emerald-100 mt-0.5">
+                                        -36.8261, -73.0498
+                                    </p>
+                                </div>
+                            </button>
+
+                            <div class="p-2.5 rounded-xl bg-white border border-emerald-200 space-y-1.5">
+                                <label for="chat-loc-commune-select" class="block text-[11px] font-bold text-slate-700">
+                                    O enviar ubicación de comuna / referencia:
+                                </label>
+                                <div class="flex gap-1.5">
+                                    <select id="chat-loc-commune-select" class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white">
+                                        <option value="Concepción" selected>Concepción</option>
+                                        <option value="Talcahuano">Talcahuano</option>
+                                        <option value="Hualpén">Hualpén</option>
+                                        <option value="San Pedro de la Paz">San Pedro de la Paz</option>
+                                        <option value="Chiguayante">Chiguayante</option>
+                                        <option value="Coronel">Coronel</option>
+                                        <option value="Lota">Lota</option>
+                                        <option value="Penco">Penco</option>
+                                        <option value="Tomé">Tomé</option>
+                                        <option value="Arauco">Arauco</option>
+                                        <option value="Curanilahue">Curanilahue</option>
+                                        <option value="Cañete">Cañete</option>
+                                        <option value="Lebu">Lebu</option>
+                                    </select>
+                                    <button type="button" onclick="sendWhatsAppStyleSelectedCommuneLocation()"
+                                        class="px-3 py-1.5 rounded-lg bg-samu-blue hover:bg-blue-700 text-white text-xs font-extrabold cursor-pointer shrink-0">
+                                        Enviar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
 
                     <!-- Extracted Emergency Summary Strip -->
                     <div id="disability-extracted-summary" class="p-3 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-800 space-y-1">
@@ -365,10 +418,17 @@
 
                     <!-- Submit Ticket & 131 Fallback -->
                     <div class="pt-2 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-                        <a href="tel:131" class="py-3 px-4 rounded-xl bg-samu-navy hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm text-center flex items-center justify-center gap-2 min-h-[44px]">
-                            <i class="fa-solid fa-phone-volume" aria-hidden="true"></i>
-                            <span>LLAMAR AL 131</span>
-                        </a>
+                        <div class="flex items-center gap-2">
+                            <a href="tel:131" class="py-3 px-4 rounded-xl bg-samu-navy hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm text-center flex items-center justify-center gap-2 min-h-[44px]">
+                                <i class="fa-solid fa-phone-volume" aria-hidden="true"></i>
+                                <span>LLAMAR AL 131</span>
+                            </a>
+                            <button type="button" onclick="toggleChatLocationPicker()"
+                                class="py-3 px-3.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border border-emerald-300 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px]">
+                                <i class="fa-solid fa-location-dot text-samu-red" aria-hidden="true"></i>
+                                <span>Ubicación</span>
+                            </button>
+                        </div>
                         <button type="button" onclick="submitEmergencyFromChatbox()"
                             class="py-3 px-5 rounded-xl bg-samu-red hover:bg-samu-red-dark text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer min-h-[44px] shadow">
                             <i class="fa-solid fa-truck-medical" aria-hidden="true"></i>
@@ -802,6 +862,9 @@
         let lastBotChatMessage = '';
         let isAnalyzingChatWithAI = false;
         let lastAudioTurn = false;
+        let activeMediaRecorder = null;
+        let recordedAudioChunks = [];
+        let activeMicStream = null;
         let chatDraft = {
             commune: 'Concepción',
             address: '',
@@ -836,33 +899,9 @@
 
         function openDisabilityChatbox() {
             disabilityMode = 'unified';
-            document.getElementById('citizen-landing').classList.add('hidden');
-            document.getElementById('citizen-form-container').classList.add('hidden');
-            document.getElementById('citizen-confirmation').classList.add('hidden');
-            document.getElementById('disability-chat-container').classList.remove('hidden');
-
-            if (chatHistory.length === 0) {
-                addChatMessage(
-                    'bot',
-                    'Hola. Este es el chatbox del Módulo Persona con Discapacidad de SAMU Conecta 131. Puedes escribir tu mensaje o mandar audio indicando qué ocurre, en qué comuna o calle estás y un teléfono de contacto.',
-                    true
-                );
-            }
-
-            updateChatSummaryStrip();
-            document.getElementById('disability-chat-heading')?.focus();
-        }
-
-        function closeDisabilityChatbox() {
-            stopVoiceRecognition();
-            document.getElementById('disability-chat-container').classList.add('hidden');
-            document.getElementById('citizen-landing').classList.remove('hidden');
-            document.getElementById('citizen-main-heading')?.focus();
-        }
-
-        function addChatMessage(sender, text, speakResponse = false) {
+        function addChatMessage(sender, text, speakResponse = false, extra = {}) {
             const time = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
-            chatHistory.push({ sender, text, time });
+            chatHistory.push({ sender, text, time, ...extra });
             if (sender === 'bot') {
                 lastBotChatMessage = text;
             }
@@ -882,7 +921,29 @@
                 const isBot = m.sender === 'bot';
                 const senderLabel = isBot
                     ? 'Asistente SAMU'
-                    : (m.channel === 'audio' ? 'Audio enviado' : 'Texto escrito');
+                    : (m.channel === 'audio' ? 'Audio enviado' : (m.channel === 'location' ? 'Ubicación compartida' : 'Texto escrito'));
+
+                const locationCardHtml = m.location ? `
+                    <div class="mt-2 p-2.5 rounded-xl ${isBot ? 'bg-slate-100 border border-slate-200' : 'bg-blue-950/40 border border-white/25'} space-y-1">
+                        <p class="font-extrabold text-xs flex items-center gap-1.5">
+                            <i class="fa-solid fa-map-pin" aria-hidden="true"></i>
+                            <span>${escapeHtml(m.location.label)}</span>
+                        </p>
+                        <p class="text-[11px] font-mono opacity-90">
+                            ${Number(m.location.lat).toFixed(5)}, ${Number(m.location.lng).toFixed(5)}
+                        </p>
+                        <a href="https://www.google.com/maps?q=${Number(m.location.lat).toFixed(6)},${Number(m.location.lng).toFixed(6)}&z=16"
+                            target="_blank" rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1 text-[11px] font-bold underline pt-0.5">
+                            <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Abrir en Google Maps
+                        </a>
+                    </div>
+                ` : '';
+
+                const audioPlayerHtml = m.audioUrl ? `
+                    <audio controls src="${escapeHtml(m.audioUrl)}" class="mt-2 w-full max-w-[240px] h-8"></audio>
+                ` : '';
+
                 return `
                     <div class="flex ${isBot ? 'justify-start' : 'justify-end'}">
                         <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm leading-snug shadow-sm ${
@@ -894,6 +955,8 @@
                                 ${senderLabel} · ${escapeHtml(m.time)}
                             </p>
                             <p>${escapeHtml(m.text)}</p>
+                            ${locationCardHtml}
+                            ${audioPlayerHtml}
                         </div>
                     </div>
                 `;
@@ -911,11 +974,107 @@
 
         function updateChatSummaryStrip() {
             const line = document.getElementById('chat-summary-line');
+            const preview = document.getElementById('chat-live-coords-preview');
+            if (preview) {
+                preview.textContent = `${currentCitizenCoords.lat.toFixed(4)}, ${currentCitizenCoords.lng.toFixed(4)}`;
+            }
             if (!line) return;
             const locText = chatDraft.address
                 ? `${chatDraft.commune}, ${chatDraft.address}`
                 : `${chatDraft.commune} (GPS ${currentCitizenCoords.lat.toFixed(4)}, ${currentCitizenCoords.lng.toFixed(4)})`;
             line.textContent = `Ubicación: ${locText} · Motivo: ${chatDraft.symptom || 'Por indicar'} · Teléfono: ${chatDraft.phone || 'Por indicar'}`;
+        }
+
+        function toggleChatLocationPicker(forceState) {
+            const picker = document.getElementById('chat-location-picker');
+            if (!picker) return;
+            const shouldShow = typeof forceState === 'boolean' ? forceState : picker.classList.contains('hidden');
+            picker.classList.toggle('hidden', !shouldShow);
+            if (shouldShow) {
+                updateChatSummaryStrip();
+                const sel = document.getElementById('chat-loc-commune-select');
+                if (sel && chatDraft.commune) {
+                    const opt = Array.from(sel.options).find((o) => o.value === chatDraft.commune);
+                    if (opt) sel.value = chatDraft.commune;
+                }
+            }
+        }
+
+        function sendWhatsAppStyleLocationCard(lat, lng, communeName, labelText) {
+            const finalCommune = communeName || chatDraft.commune || 'Concepción';
+            chatDraft.commune = finalCommune;
+            chatDraft.hasGPS = true;
+            chatDraft.address = labelText || `Ubicación compartida en ${finalCommune}`;
+
+            currentCitizenCoords = {
+                lat: Number(Number(lat).toFixed(6)),
+                lng: Number(Number(lng).toFixed(6)),
+                accuracy: 15
+            };
+
+            const communeSelect = document.getElementById('field-commune');
+            if (communeSelect) communeSelect.value = finalCommune;
+            const addrInput = document.getElementById('field-address');
+            if (addrInput) addrInput.value = chatDraft.address;
+
+            updateGoogleMapsLink();
+            updateChatSummaryStrip();
+            toggleChatLocationPicker(false);
+
+            addChatMessage('user', labelText || `Ubicación en ${finalCommune}`, false, {
+                channel: 'location',
+                location: {
+                    lat: currentCitizenCoords.lat,
+                    lng: currentCitizenCoords.lng,
+                    label: `${finalCommune} · ${chatDraft.address}`
+                }
+            });
+
+            addChatMessage(
+                'bot',
+                `Ubicación recibida (${finalCommune}: ${currentCitizenCoords.lat.toFixed(4)}, ${currentCitizenCoords.lng.toFixed(4)}). Ya quedó adjunta a tu ficha SAMU.`,
+                voiceEnabled
+            );
+        }
+
+        function sendWhatsAppStyleCurrentLocation() {
+            const commune = chatDraft.commune || document.getElementById('field-commune')?.value || 'Concepción';
+            if (navigator.geolocation) {
+                showToast('Obteniendo tu ubicación actual...');
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        sendWhatsAppStyleLocationCard(
+                            pos.coords.latitude,
+                            pos.coords.longitude,
+                            commune,
+                            'Ubicación actual compartida'
+                        );
+                    },
+                    () => {
+                        sendWhatsAppStyleLocationCard(
+                            currentCitizenCoords.lat,
+                            currentCitizenCoords.lng,
+                            commune,
+                            `Ubicación en ${commune}`
+                        );
+                    },
+                    { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
+                );
+            } else {
+                sendWhatsAppStyleLocationCard(
+                    currentCitizenCoords.lat,
+                    currentCitizenCoords.lng,
+                    commune,
+                    `Ubicación en ${commune}`
+                );
+            }
+        }
+
+        function sendWhatsAppStyleSelectedCommuneLocation() {
+            const sel = document.getElementById('chat-loc-commune-select');
+            const commune = sel?.value || 'Concepción';
+            const [lat, lng] = COMMUNE_COORDS[commune] || [DEFAULT_LAT, DEFAULT_LNG];
+            sendWhatsAppStyleLocationCard(lat, lng, commune, `Ubicación en ${commune}`);
         }
 
         function applyExtractedEmergencyData(rawText, aiData = null) {
@@ -1102,10 +1261,7 @@
             if (missing.length > 0) {
                 return `Recibido (${summary}). Para completar la ficha, indícame ${missing.join(' y ')}, o toca "Registrar solicitud de ambulancia" cuando estés listo.`;
             }
-            return `Datos completos (${summary}, teléfono ${chatDraft.phone}). Ya puedes tocar "Registrar solicitud de ambulancia" para generar tu código SAMU.`;
-        }
-
-        async function processIncomingChatText(text, isAudioMessage = false) {
+        async function processIncomingChatText(text, isAudioMessage = false, audioUrl = '') {
             const clean = String(text || '').trim();
             if (!clean || isAnalyzingChatWithAI) return;
 
@@ -1115,6 +1271,7 @@
                 sender: 'user',
                 channel: isAudioMessage ? 'audio' : 'text',
                 text: isAudioMessage ? `[Audio]: ${clean}` : clean,
+                audioUrl: audioUrl || '',
                 time
             });
             renderChatMessages();
@@ -1124,6 +1281,8 @@
 
             isAnalyzingChatWithAI = true;
             const aiStatusEl = document.getElementById('disability-chat-ai-status');
+            const aiStatusTextEl = document.getElementById('disability-chat-ai-status-text');
+            if (aiStatusTextEl) aiStatusTextEl.textContent = 'Interpretando emergencia con IA...';
             if (aiStatusEl) aiStatusEl.classList.remove('hidden');
 
             const aiData = await interpretEmergencyWithGemini(clean);
@@ -1155,60 +1314,195 @@
         }
 
         function captureChatLocation() {
-            chatDraft.hasGPS = true;
-            if (!chatDraft.address) {
-                chatDraft.address = `Punto GPS (${currentCitizenCoords.lat.toFixed(4)}, ${currentCitizenCoords.lng.toFixed(4)})`;
-                const addrInput = document.getElementById('field-address');
-                if (addrInput) addrInput.value = chatDraft.address;
-            }
-            updateChatSummaryStrip();
-            addChatMessage('bot', `Ubicación adjuntada en ${chatDraft.commune} (${currentCitizenCoords.lat.toFixed(4)}, ${currentCitizenCoords.lng.toFixed(4)}).`, voiceEnabled);
-            captureCitizenGPS();
+            toggleChatLocationPicker();
         }
 
-        function recordAudioMessageForChat() {
-            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        function cleanupMicResources() {
+            if (activeMediaRecorder) {
+                try {
+                    if (activeMediaRecorder.state !== 'inactive') {
+                        activeMediaRecorder.stop();
+                    }
+                } catch (e) {}
+                activeMediaRecorder = null;
+            }
+            if (activeMicStream) {
+                try {
+                    activeMicStream.getTracks().forEach((t) => t.stop());
+                } catch (e) {}
+                activeMicStream = null;
+            }
+            const audioBtn = document.getElementById('btn-chat-audio-send');
+            const audioLabel = document.getElementById('label-chat-audio');
+            if (audioBtn) audioBtn.classList.remove('ring-2', 'ring-amber-300', 'bg-red-700');
+            if (audioLabel) audioLabel.textContent = 'Mandar audio';
+        }
+
+        function blobToBase64Data(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    const res = String(reader.result || '');
+                    const idx = res.indexOf(',');
+                    resolve(idx >= 0 ? res.slice(idx + 1) : res);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        async function transcribeRecordedAudioWithGemini(audioBlob, mimeType) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            const base64Audio = await blobToBase64Data(audioBlob);
+            const cleanMime = (mimeType || audioBlob.type || 'audio/webm').split(';')[0];
+
+            const payload = {
+                contents: [
+                    {
+                        role: "user",
+                        parts: [
+                            { text: "Transcribe exactamente lo que dice este audio en español chileno sobre una emergencia médica o ubicación." },
+                            {
+                                inlineData: {
+                                    mimeType: cleanMime,
+                                    data: base64Audio
+                                }
+                            }
+                        ]
+                    }
+                ],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            transcript: { type: "STRING" }
+                        },
+                        required: ["transcript"]
+                    }
+                }
+            };
+
+            const response = await fetch(apiUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            if (!response.ok) return '';
+            const result = await response.json();
+            const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!rawJson) return '';
+            const parsed = JSON.parse(rawJson);
+            return String(parsed?.transcript || '').trim();
+        }
+
+        async function recordAudioMessageForChat() {
             const audioBtn = document.getElementById('btn-chat-audio-send');
             const audioLabel = document.getElementById('label-chat-audio');
 
-            if (!SpeechRec) {
-                const msg = 'Tu navegador no soporta dictado de audio directo. Puedes escribir tu mensaje en el cuadro de texto.';
+            // Si ya está grabando, al tocar nuevamente detiene y envía el audio
+            if (activeMediaRecorder && activeMediaRecorder.state === 'recording') {
+                activeMediaRecorder.stop();
+                return;
+            }
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+                const msg = 'Este navegador no permite grabar audio directo aquí. Escribe tu mensaje en el cuadro de texto.';
                 addChatMessage('bot', msg, true);
                 return;
             }
 
             try {
-                const rec = new SpeechRec();
-                rec.lang = 'es-CL';
-                rec.continuous = false;
-                rec.interimResults = false;
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                activeMicStream = stream;
+                recordedAudioChunks = [];
 
-                if (audioBtn) audioBtn.classList.add('ring-2', 'ring-amber-300');
-                if (audioLabel) audioLabel.textContent = 'Grabando audio...';
-                speakWithSynthesis('Escuchando tu audio de emergencia. Habla claramente.');
+                const preferredMime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']
+                    .find((m) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
 
-                rec.onresult = (event) => {
-                    const idx = event.results.length - 1;
-                    const transcript = idx >= 0 && event.results[idx][0] ? event.results[idx][0].transcript : '';
-                    if (transcript) {
-                        processIncomingChatText(transcript, true);
+                const recorder = preferredMime
+                    ? new MediaRecorder(stream, { mimeType: preferredMime })
+                    : new MediaRecorder(stream);
+
+                activeMediaRecorder = recorder;
+                if (audioBtn) audioBtn.classList.add('ring-2', 'ring-amber-300', 'bg-red-700');
+                if (audioLabel) audioLabel.textContent = 'Detener y enviar';
+                showToast('Grabando audio... toca "Detener y enviar" al terminar');
+
+                recorder.ondataavailable = (ev) => {
+                    if (ev.data && ev.data.size > 0) {
+                        recordedAudioChunks.push(ev.data);
                     }
                 };
 
-                rec.onerror = () => {
-                    addChatMessage('bot', 'No se pudo capturar el audio en este intento. Puedes reintentar o escribir tu mensaje.', true);
-                };
+                recorder.onstop = async () => {
+                    const mimeUsed = recorder.mimeType || preferredMime || 'audio/webm';
+                    const audioBlob = new Blob(recordedAudioChunks, { type: mimeUsed });
+                    const audioUrl = URL.createObjectURL(audioBlob);
 
-                rec.onend = () => {
-                    if (audioBtn) audioBtn.classList.remove('ring-2', 'ring-amber-300');
+                    if (activeMicStream) {
+                        try {
+                            activeMicStream.getTracks().forEach((t) => t.stop());
+                        } catch (e) {}
+                        activeMicStream = null;
+                    }
+                    activeMediaRecorder = null;
+
+                    if (audioBtn) audioBtn.classList.remove('ring-2', 'ring-amber-300', 'bg-red-700');
                     if (audioLabel) audioLabel.textContent = 'Mandar audio';
+
+                    if (audioBlob.size < 200) {
+                        addChatMessage('bot', 'El audio fue muy breve o vacío. Intenta grabar de nuevo o escribe tu mensaje.', true);
+                        return;
+                    }
+
+                    lastAudioTurn = true;
+                    isAnalyzingChatWithAI = true;
+                    const aiStatusEl = document.getElementById('disability-chat-ai-status');
+                    const aiStatusTextEl = document.getElementById('disability-chat-ai-status-text');
+                    if (aiStatusTextEl) aiStatusTextEl.textContent = 'Transcribiendo y analizando audio con IA...';
+                    if (aiStatusEl) aiStatusEl.classList.remove('hidden');
+
+                    let transcript = '';
+                    try {
+                        transcript = await transcribeRecordedAudioWithGemini(audioBlob, mimeUsed);
+                    } catch (err) {
+                        transcript = '';
+                    }
+
+                    isAnalyzingChatWithAI = false;
+                    if (aiStatusEl) aiStatusEl.classList.add('hidden');
+
+                    if (!transcript) {
+                        const time = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+                        chatHistory.push({
+                            sender: 'user',
+                            channel: 'audio',
+                            text: 'Mensaje de voz adjunto',
+                            audioUrl,
+                            time
+                        });
+                        renderChatMessages();
+                        addChatMessage(
+                            'bot',
+                            'Audio recibido. Si no se pudo transcribir automáticamente, indícame por escrito la comuna, dirección, teléfono o síntoma.',
+                            true
+                        );
+                        return;
+                    }
+
+                    await processIncomingChatText(transcript, true, audioUrl);
                 };
 
-                rec.start();
-            } catch (e) {
-                if (audioBtn) audioBtn.classList.remove('ring-2', 'ring-amber-300');
-                if (audioLabel) audioLabel.textContent = 'Mandar audio';
-                addChatMessage('bot', 'No fue posible abrir el micrófono para mandar audio. Escribe tu mensaje en el chat.', true);
+                recorder.start();
+            } catch (err) {
+                cleanupMicResources();
+                const isDenied = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
+                const msg = isDenied
+                    ? 'Permiso de micrófono bloqueado en Chrome. Toca el ícono de ajustes/candado de la dirección web, permite el micrófono o escribe tu mensaje aquí.'
+                    : 'No se pudo acceder al micrófono en Chrome. Revisa que el sitio use HTTPS o escribe tu mensaje en el chat.';
+                addChatMessage('bot', msg, true);
             }
         }
 
@@ -1777,10 +2071,10 @@
             speakText('Solicitud cancelada. Volviendo al inicio.');
         }
 
-        function returnToLanding() {
-            currentTrackedTicketId = null;
-            document.getElementById('citizen-confirmation').classList.add('hidden');
-            document.getElementById('citizen-form-container').classList.add('hidden');
+        function closeDisabilityChatbox() {
+            stopVoiceRecognition();
+            cleanupMicResources();
+            document.getElementById('disability-chat-container').classList.add('hidden');
             document.getElementById('citizen-landing').classList.remove('hidden');
             document.getElementById('citizen-main-heading')?.focus();
         }
