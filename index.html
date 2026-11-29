@@ -341,7 +341,7 @@
                     <div id="disability-chat-messages" class="h-64 overflow-y-auto p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5" aria-live="polite"></div>
                     <p id="disability-chat-ai-status" class="hidden text-xs font-bold text-samu-blue flex items-center gap-1.5" role="status">
                         <i class="fa-solid fa-sparkles fa-beat" aria-hidden="true"></i>
-                        <span id="disability-chat-ai-status-text">Procesando mensaje...</span>
+                        <span id="disability-chat-ai-status-text" aria-live="polite">Procesando mensaje...</span>
                     </p>
 
                     <!-- Selector de ubicación dentro del chatbox -->
@@ -403,6 +403,23 @@
                         <p id="chat-summary-line">Comuna: Concepción · Motivo: Por indicar · Teléfono: Por indicar · Ubicación: Referencia inicial</p>
                     </div>
 
+                    <div class="p-3 rounded-xl border border-slate-200 space-y-2">
+                        <label for="whisper-model-select" class="font-bold text-sm">Modelo de transcripción local</label>
+                        <select id="whisper-model-select" class="w-full p-2 border rounded-lg text-sm">
+                            <option value="base" selected>Base · recomendado</option>
+                            <option value="small">Small · mayor consumo de memoria</option>
+                            <option value="tiny">Tiny · dispositivos con menos recursos</option>
+                        </select>
+                        <div id="chat-quick-answers" class="hidden flex flex-wrap gap-2">
+                            <button type="button" onclick="answerChatQuick('Sí')" class="border rounded-lg p-3">Sí</button>
+                            <button type="button" onclick="answerChatQuick('No')" class="border rounded-lg p-3">No</button>
+                            <button type="button" onclick="answerChatQuick('No sé')" class="border rounded-lg p-3">No sé</button>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="confirmAudioText()" class="bg-emerald-700 text-white rounded-lg p-3 font-bold">Confirmar texto</button>
+                            <button type="button" onclick="discardAudioText()" class="border rounded-lg p-3">Descartar texto (conservar audio)</button>
+                        </div>
+                    </div>
                     <!-- Entrada de texto y audio -->
                     <div class="flex flex-col sm:flex-row gap-2">
                         <input id="disability-chat-input" type="text"
@@ -927,7 +944,7 @@
 
             if (chatHistory.length === 0) {
                 const welcomeMsg = 'Samu, cual es tu emergencia? puedes escribir o mandar un audio indicando que ocurre, tu comuna, dirección o ubicación y teléfono.';
-                addChatMessage('bot', welcomeMsg, true);
+                addChatMessage('bot', welcomeMsg + ' ' + nextChatQuestion(), true);
             } else {
                 renderChatMessages();
                 if (lastBotChatMessage) {
@@ -958,7 +975,7 @@
             const feed = document.getElementById('disability-chat-messages');
             if (!feed) return;
 
-            feed.innerHTML = chatHistory.map((m) => {
+            feed.innerHTML = chatHistory.map((m, index) => {
                 const isBot = m.sender === 'bot';
                 const senderLabel = isBot
                     ? 'Asistente SAMU'
@@ -998,6 +1015,7 @@
                             <p>${escapeHtml(m.text)}</p>
                             ${locationCardHtml}
                             ${audioPlayerHtml}
+                            ${m.audioUrl ? `<button type="button" class="mt-2 underline text-xs" onclick="retryChatAudio(${index})">Retranscribir audio</button>` : ''}
                         </div>
                     </div>
                 `;
@@ -1022,7 +1040,7 @@
             if (!line) return;
             const locText = chatDraft.address
                 ? `${chatDraft.commune}, ${chatDraft.address}`
-                : `${chatDraft.commune} (GPS ${currentCitizenCoords.lat.toFixed(4)}, ${currentCitizenCoords.lng.toFixed(4)})`;
+                : (chatDraft.hasGPS && currentCitizenCoords.source === 'GPS' ? `${chatDraft.commune} (GPS del dispositivo, precisión aproximada ${Math.round(currentCitizenCoords.accuracy)} m)` : `${chatDraft.commune} (referencia sin confirmar)`);
             line.textContent = `Ubicación: ${locText} · Motivo: ${chatDraft.symptom || 'Por indicar'} · Teléfono: ${chatDraft.phone || 'Por indicar'}`;
         }
 
@@ -1045,7 +1063,7 @@
             const finalCommune = communeName || chatDraft.commune || 'Concepción';
             chatDraft.commune = finalCommune;
             chatDraft.hasGPS = Number.isFinite(accuracy);
-            chatDraft.address = labelText || `Ubicación compartida en ${finalCommune}`;
+            chatDraft.address = chatDraft.hasGPS ? (labelText || 'Ubicación GPS del dispositivo') : '';
 
             currentCitizenCoords = {
                 lat: Number(Number(lat).toFixed(6)),
@@ -1067,13 +1085,13 @@
                 location: {
                     lat: currentCitizenCoords.lat,
                     lng: currentCitizenCoords.lng,
-                    label: `${finalCommune} · ${chatDraft.address}`
+                    label: `${finalCommune} · ${chatDraft.hasGPS ? chatDraft.address : 'Referencia no confirmada'}`
                 }
             });
 
             addChatMessage(
                 'bot',
-                `Ubicación recibida (${finalCommune}: ${currentCitizenCoords.lat.toFixed(4)}, ${currentCitizenCoords.lng.toFixed(4)}). Ya quedó adjunta a tu ficha SAMU.`,
+                chatDraft.hasGPS ? `Ubicación GPS recibida en la demo. ${nextChatQuestion()}` : 'Ubicación de referencia no confirmada. Indica la dirección real de prueba.' ,
                 voiceEnabled
             );
         }
@@ -1301,7 +1319,9 @@
                 showToast('Escribe o dicta un mensaje antes de enviar.');
                 return;
             }
-            processIncomingChatText(val, false);
+            if (pendingAudio) { confirmAudioText(); return; }
+            addChatMessage('user', val);
+            acceptChatAnswer(val);
             if (input) {
                 input.value = '';
                 input.placeholder = 'Escribe tu emergencia (ej: en San Pedro, calle Los Aromos 120, teléfono 987654321, dolor pecho)...';
@@ -1309,7 +1329,7 @@
         }
 
         function sendQuickChatPrompt(promptText) {
-            processIncomingChatText(promptText, false);
+            answerChatQuick(promptText);
         }
 
         function captureChatLocation() {
@@ -1351,6 +1371,90 @@
 
         // Whisper multilingüe local: no requiere clave ni envía audio a una API.
         let whisperPromise = null;
+        let loadedWhisperModel = '';
+        const recordedBlobs = new Map();
+        let pendingAudio = null;
+        let chatQuestion = 'consciousness';
+        const chatAnswers = {};
+        function nextChatQuestion() {
+            const questions = {consciousness:'¿La persona está consciente? Responde sí, no o no sé.', breathing:'¿La persona respira normalmente? Responde sí, no o no sé.', symptom:'¿Qué le ocurre a la persona?', address:'Indica la comuna, calle y número o comparte la ubicación.', phone:'Indica un teléfono de contacto.'};
+            chatQuestion = !chatAnswers.consciousness ? 'consciousness' : !chatAnswers.breathing ? 'breathing' : !chatAnswers.symptom ? 'symptom' : !chatDraft.address && !chatDraft.hasGPS ? 'address' : !chatDraft.phone ? 'phone' : 'done';
+            document.getElementById('chat-quick-answers')?.classList.toggle('hidden', !['consciousness','breathing'].includes(chatQuestion));
+            return questions[chatQuestion] || 'Puedes registrar la solicitud simulada o agregar información. El equipo regulador debe verificar los datos.';
+        }
+        function acceptChatAnswer(text) {
+            const clean = text.trim();
+            if (!clean) return;
+            const norm = clean.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.!?¿¡]/g,'').trim();
+            chatDraft.notes = [chatDraft.notes, clean].filter(Boolean).join(' | ');
+            if (['consciousness','breathing'].includes(chatQuestion) && /^(si|no|no se|no lo se)$/.test(norm)) {
+                chatAnswers[chatQuestion] = clean;
+                chatDraft.notes += ` (${chatQuestion === 'consciousness' ? 'Conciencia' : 'Respiración normal'}: ${clean})`;
+            } else if (chatQuestion === 'symptom') {
+                chatAnswers.symptom = clean;
+                chatDraft.symptom = clean;
+                selectedSymptom = SYMPTOM_OPTIONS.some(x=>x.label===clean) ? clean : 'Otra emergencia';
+            } else if (chatQuestion === 'address') {
+                chatDraft.address = clean;
+                const commune = Object.keys(COMMUNE_COORDS).find(c=>norm.includes(c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
+                if (commune) chatDraft.commune = commune;
+            } else if (chatQuestion === 'phone') {
+                const digits = clean.replace(/[^\d]/g,'');
+                if (/^(?:56)?[2-9]\d{8}$/.test(digits) && /^[+\d\s()-]+$/.test(clean)) chatDraft.phone = digits;
+            }
+            updateChatSummaryStrip();
+            addChatMessage('bot', nextChatQuestion(), true);
+        }
+        function confirmAudioText() {
+            if (!pendingAudio || audioBusy) return;
+            const input = document.getElementById('disability-chat-input');
+            const text = input.value.trim();
+            if (!text) { showToast('Escribe o dicta el texto antes de confirmar.'); return; }
+            updateRecordedMessage(pendingAudio, 'Texto confirmado por el usuario: ' + text);
+            pendingAudio = null;
+            input.value = '';
+            setAudioStatus('Texto confirmado.', false);
+            acceptChatAnswer(text);
+        }
+        function answerChatQuick(text) {
+            if (pendingAudio) { showToast('Confirma o descarta primero la transcripción pendiente.'); return; }
+            addChatMessage('user', text);
+            acceptChatAnswer(text);
+        }
+        function discardAudioText() {
+            pendingAudio = null;
+            document.getElementById('disability-chat-input').value = '';
+            setAudioStatus('Audio conservado sin confirmar.');
+            addChatMessage('bot', nextChatQuestion(), true);
+        }
+        async function retryChatAudio(index) {
+            const m = chatHistory[index];
+            if (!m || audioBusy) return;
+            if (pendingAudio && pendingAudio !== m) { showToast('Confirma o descarta primero el audio pendiente.'); return; }
+            const blob = recordedBlobs.get(m.audioUrl);
+            if (!blob) { showToast('Audio no disponible en esta sesión.'); return; }
+            audioBusy = true;
+            try { await processRecordedAudio(m, blob); }
+            finally { audioBusy = false; }
+        }
+        async function processRecordedAudio(message, blob) {
+            try {
+                const text = await transcribeRecordedAudioLocal(blob);
+                if (!text) throw new Error('Sin texto reconocido');
+                updateRecordedMessage(message, 'Transcripción automática (sin verificar): ' + text);
+                if (!requestsStore.some(r=>r.chatMessages?.some(m=>m.audioUrl===message.audioUrl))) {
+                    pendingAudio = message;
+                    document.getElementById('disability-chat-input').value = text;
+                    setAudioStatus('Revisa el último audio y pulsa Confirmar texto.');
+                    addChatMessage('bot', 'Audio recibido. La transcripción aún no está verificada. Confirma o corrige el texto. ' + nextChatQuestion(), true);
+                } else setAudioStatus('Transcripción actualizada en la solicitud simulada.');
+            } catch(err) {
+                console.warn('Whisper local:', err);
+                updateRecordedMessage(message, 'Audio original · No se pudo transcribir');
+                setAudioStatus('Audio conservado. Reintenta, escribe o registra la solicitud simulada.');
+                addChatMessage('bot', nextChatQuestion(), true);
+            }
+        }
         let audioBusy = false;
         function setAudioStatus(text, visible = true) {
             const status = document.getElementById('disability-chat-ai-status');
@@ -1359,13 +1463,20 @@
             if (status) status.classList.toggle('hidden', !visible);
         }
         async function getWhisper() {
+            const model = document.getElementById('whisper-model-select')?.value || 'base';
+            if (loadedWhisperModel !== model && whisperPromise) {
+                const old = await whisperPromise.catch(()=>null);
+                await old?.dispose?.();
+                whisperPromise = null;
+            }
+            loadedWhisperModel = model;
             if (!whisperPromise) {
                 whisperPromise = (async () => {
                     setAudioStatus('Preparando Whisper local. Primera descarga del modelo...');
                     const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');
                     env.allowLocalModels = false;
                     env.backends.onnx.wasm.numThreads = 1;
-                    return pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', {
+                    return pipeline('automatic-speech-recognition', 'Xenova/whisper-' + model, {
                         device: 'wasm', dtype: 'q8',
                         progress_callback: p => {
                             if (p.status === 'progress' && Number.isFinite(p.progress)) {
@@ -1413,6 +1524,7 @@
                 return;
             }
             if (audioBusy) { showToast('Ya hay un audio en procesamiento.'); return; }
+            if (pendingAudio) { showToast('Confirma o descarta el audio anterior antes de grabar otro.'); return; }
             if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
                 showToast('Micrófono no disponible. Usa HTTPS o localhost, o escribe tu mensaje.');
                 return;
@@ -1443,18 +1555,9 @@
                     chatHistory.push(message);
                     renderChatMessages();
                     if(audioLabel) audioLabel.textContent = 'Procesando audio...';
-                    try {
-                        const text = await transcribeRecordedAudioLocal(blob);
-                        if (!text) throw new Error('Sin texto reconocido');
-                        updateRecordedMessage(message, 'Transcripción automática (sin verificar): ' + text);
-                        const input = document.getElementById('disability-chat-input');
-                        if (input && !input.value.trim() && !requestsStore.some(r => r.chatMessages?.some(m => m.audioUrl === message.audioUrl))) input.value = text;
-                        setAudioStatus('Revisa la transcripción y envía el texto corregido para completar la ficha.');
-                    } catch(err) {
-                        console.warn('Whisper local:', err);
-                        updateRecordedMessage(message, 'Audio original · No se pudo transcribir');
-                        setAudioStatus('Audio conservado. Puedes escribir lo ocurrido o registrar la solicitud con los datos requeridos.');
-                    } finally {
+                    recordedBlobs.set(message.audioUrl, blob);
+                    try { await processRecordedAudio(message, blob); }
+                    finally {
                         audioBusy = false;
                         if(audioLabel) audioLabel.textContent = 'Mandar audio';
                     }
@@ -2714,11 +2817,12 @@
             if (!chatDraft.phone) { addChatMessage('bot','Indica un teléfono ficticio de contacto.',true); return; }
             if (!window.confirm('¿Registrar esta solicitud simulada? No se contactará al SAMU.')) return;
             const history = chatHistory.map(m => ({...m}));
+            pendingAudio = null;
             document.getElementById('field-commune').value = chatDraft.commune;
             document.getElementById('field-address').value = chatDraft.address;
             document.getElementById('field-phone').value = chatDraft.phone;
             document.getElementById('field-notes').value = chatDraft.notes;
-            selectedSymptom = chatDraft.symptom || 'Otra emergencia';
+            selectedSymptom = SYMPTOM_OPTIONS.some(x=>x.label===chatDraft.symptom) ? chatDraft.symptom : 'Otra emergencia';
             document.getElementById('disability-chat-container').classList.add('hidden');
             submitCitizenRequest();
             const req = requestsStore.find(r => r.id === currentTrackedTicketId);
