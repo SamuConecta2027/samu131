@@ -1457,6 +1457,74 @@
                     } catch (jsonErr) {
                         const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
                         try {
+                            const parsedFallback = JSON.parse(cleaned);
+                            if (parsedFallback && typeof parsedFallback.transcript === 'string' && parsedFallback.transcript.trim()) {
+                                return parsedFallback.transcript.trim();
+                            }
+                        } catch (e2) {}
+                        return cleaned;
+                    }
+                    return '';
+                } catch (err) {
+                    if (attempt < delays.length) {
+                        await new Promise((r) => setTimeout(r, delays[attempt]));
+                        continue;
+                    }
+                    return '';
+                }
+            }
+            return '';
+        }
+
+        function recognizeSpeechFallbackOnce() {
+            return new Promise((resolve) => {
+                const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!SpeechRec) {
+                    resolve('');
+                    return;
+                }
+
+                let settled = false;
+                const finish = (val) => {
+                    if (settled) return;
+                    settled = true;
+                    resolve(String(val || '').trim());
+                };
+
+                try {
+                    const rec = new SpeechRec();
+                    rec.lang = 'es-CL';
+                    rec.continuous = false;
+                    rec.interimResults = false;
+
+                    const timer = setTimeout(() => {
+                        try { rec.stop(); } catch (e) {}
+                        finish(liveAudioTranscriptBuffer || '');
+                    }, 3500);
+
+                    rec.onresult = (event) => {
+                        clearTimeout(timer);
+                        const txt = event.results?.[0]?.[0]?.transcript || '';
+                        finish(txt || liveAudioTranscriptBuffer || '');
+                    };
+
+                    rec.onerror = () => {
+                        clearTimeout(timer);
+                        finish(liveAudioTranscriptBuffer || '');
+                    };
+
+                    rec.onend = () => {
+                        clearTimeout(timer);
+                        finish(liveAudioTranscriptBuffer || '');
+                    };
+
+                    rec.start();
+                } catch (e) {
+                    finish(liveAudioTranscriptBuffer || '');
+                }
+            });
+        }
+
         function startLiveSpeechWhileRecording() {
             liveAudioTranscriptBuffer = '';
             const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
