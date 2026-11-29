@@ -1633,6 +1633,136 @@
                 return;
             }
 
+            try {
+                const rec = new SpeechRec();
+                rec.lang = 'es-CL';
+                rec.continuous = false;
+                rec.interimResults = true;
+                isRecordingChatDictation = true;
+                liveAudioTranscriptBuffer = '';
+
+                if (audioBtn) audioBtn.classList.add('ring-2', 'ring-amber-300', 'bg-red-700');
+                if (audioLabel) audioLabel.textContent = 'Detener audio';
+                if (aiStatusTextEl) aiStatusTextEl.textContent = 'Escuchando tu voz... habla ahora';
+                if (aiStatusEl) aiStatusEl.classList.remove('hidden');
+
+                rec.onresult = (ev) => {
+                    let interim = '';
+                    let finalText = '';
+                    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+                        const transcript = ev.results[i][0]?.transcript || '';
+                        if (ev.results[i].isFinal) {
+                            finalText += transcript + ' ';
+                        } else {
+                            interim += transcript + ' ';
+                        }
+                    }
+                    if (finalText.trim()) {
+                        liveAudioTranscriptBuffer = (liveAudioTranscriptBuffer + ' ' + finalText).trim();
+                    }
+                    const currentPreview = (liveAudioTranscriptBuffer + ' ' + interim).trim();
+                    if (currentPreview && aiStatusTextEl) {
+                        aiStatusTextEl.textContent = `Escuchado: "${currentPreview}"`;
+                    }
+                };
+
+                rec.onerror = (ev) => {
+                    const errType = ev?.error || '';
+                    cleanupMicResources();
+                    if (errType === 'no-speech') {
+                        addChatMessage('bot', 'No escuché voz. Toca "Mandar audio" y habla claro cerca del micrófono.', true);
+                    } else if (hasGetUserMedia) {
+                        recordWithMediaRecorderFallback(audioBtn, audioLabel);
+                    } else if (errType === 'not-allowed' || errType === 'service-not-allowed') {
+                        addChatMessage('bot', 'No se pudo iniciar el dictado en este navegador. Puedes escribir tu emergencia aquí mismo.', true);
+                    } else {
+                        addChatMessage('bot', 'No se pudo capturar voz en este momento. Intenta de nuevo o escribe tu mensaje.', true);
+                    }
+                };
+
+                rec.onend = async () => {
+                    const spokenText = liveAudioTranscriptBuffer.trim();
+                    cleanupMicResources();
+                    if (spokenText) {
+                        await processIncomingChatText(spokenText, true);
+                    } else {
+                        addChatMessage('bot', 'No detecté palabras en el audio. Intenta hablar más cerca o escribe tu emergencia aquí.', true);
+                    }
+                };
+
+                activeAudioSpeechRecognition = rec;
+                rec.start();
+            } catch (err) {
+                cleanupMicResources();
+                if (hasGetUserMedia) {
+                    recordWithMediaRecorderFallback(audioBtn, audioLabel);
+                } else {
+                    addChatMessage('bot', 'No se pudo iniciar el micrófono. Escribe tu emergencia en el cuadro de texto.', true);
+                }
+            }
+        }
+
+        function stopVoiceRecognition() {
+            isListeningVoiceCommands = false;
+            if (voiceRecognition) {
+                try {
+                    voiceRecognition.onend = null;
+                    voiceRecognition.onerror = null;
+                    voiceRecognition.stop();
+                } catch (e) {}
+                voiceRecognition = null;
+            }
+            const cmdBtn = document.getElementById('btn-voice-command');
+            const cmdLabel = document.getElementById('label-command-btn');
+            if (cmdBtn) {
+                cmdBtn.setAttribute('aria-pressed', 'false');
+                cmdBtn.classList.remove('bg-emerald-700');
+                cmdBtn.classList.add('bg-indigo-900');
+            }
+            if (cmdLabel) cmdLabel.textContent = 'Hablar';
+        }
+
+        function executeVoiceCommand(rawCommand) {
+            const raw = String(rawCommand || '').trim();
+            if (!raw) return;
+            const cmd = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+            if (cmd.includes('leer') || cmd.includes('voz') || cmd.includes('escuchar')) {
+                readCurrentScreenAloud();
+                return;
+            }
+
+            if (cmd.includes('discapacidad') || cmd.includes('chatbox') || cmd.includes('accesible')) {
+                openDisabilityChatbox();
+                return;
+            }
+
+            if (cmd.includes('solicitar ambulancia') || cmd.includes('ambulancia') || cmd.includes('emergencia')) {
+                startCitizenRequest();
+                return;
+            }
+
+            if (cmd.includes('ubicacion') || cmd.includes('gps')) {
+                if (!document.getElementById('disability-chat-container')?.classList.contains('hidden')) {
+                    toggleChatLocationPicker(true);
+                } else {
+                    if (citizenStep !== 1) goToStep(1);
+                    captureCitizenGPS();
+                }
+                return;
+            }
+
+            if (cmd.includes('siguiente') || cmd.includes('continuar') || cmd.includes('avanzar')) {
+                if (citizenStep < 3) goToStep(citizenStep + 1);
+                return;
+            }
+
+            if (cmd.includes('volver') || cmd.includes('atras')) {
+                if (citizenStep > 1) goToStep(citizenStep - 1);
+                else cancelCitizenForm();
+                return;
+            }
+
             if (cmd.includes('regulador') || cmd.includes('despacho')) {
                 switchView('dispatch');
                 return;
@@ -1705,17 +1835,20 @@
                     closeMicPermissionModal();
                     if (cmdBtn) {
                         cmdBtn.setAttribute('aria-pressed', 'true');
-                rec.onerror = (ev) => {
-                    const errType = ev?.error || '';
-                    cleanupMicResources();
-                    if (errType === 'no-speech') {
-                        addChatMessage('bot', 'No escuché voz. Toca "Mandar audio" y habla claro cerca del micrófono.', true);
-                    } else if (hasGetUserMedia) {
-                        recordWithMediaRecorderFallback(audioBtn, audioLabel);
-                    } else if (errType === 'not-allowed' || errType === 'service-not-allowed') {
-                        addChatMessage('bot', 'No se pudo iniciar el dictado en este navegador. Puedes escribir tu emergencia aquí mismo.', true);
-                    } else {
-                        addChatMessage('bot', 'No se pudo capturar voz en este momento. Intenta de nuevo o escribe tu mensaje.', true);
+                        cmdBtn.classList.remove('bg-indigo-900');
+                        cmdBtn.classList.add('bg-emerald-700');
+                    }
+                    if (cmdLabel) cmdLabel.textContent = 'Escuchando...';
+                    showToast('Micrófono activo: di un comando');
+                    updateSpeechBar('Escuchando comandos por voz...', true);
+                };
+
+                rec.onresult = (event) => {
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        if (event.results[i].isFinal) {
+                            const spoken = event.results[i][0]?.transcript || '';
+                            executeVoiceCommand(spoken);
+                        }
                     }
                 };
 
