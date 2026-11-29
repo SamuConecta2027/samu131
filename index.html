@@ -879,11 +879,22 @@
                 return;
             }
 
-            stopVoiceRecognition();
+            // Clear any prior recognition instance without resetting active command mode
+            if (voiceRecognition) {
+                try {
+                    voiceRecognition.onend = null;
+                    voiceRecognition.onerror = null;
+                    voiceRecognition.stop();
+                } catch (e) {}
+                voiceRecognition = null;
+            }
+
             try {
                 const rec = new SpeechRec();
                 rec.lang = 'es-CL';
-                rec.continuous = true;
+                // Use non-continuous mode on mobile/Safari so it does not auto-stop and loop-restart aggressively
+                const isAppleTouch = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+                rec.continuous = !isAppleTouch;
                 rec.interimResults = false;
 
                 rec.onstart = () => {
@@ -908,14 +919,29 @@
                 rec.onerror = (event) => {
                     if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
                         stopVoiceRecognition();
-                        showToast('El micrófono está permitido en el navegador; si no escucha en Safari, usa el campo o reintenta.');
-                        openMicPermissionModal('El micrófono ya está habilitado o en espera en tu navegador. Si Safari no abre el dictado automático por voz, puedes reintentar o usar los comandos rápidos / campo de instrucción aquí abajo.');
+                        showToast('Permiso de micrófono denegado o bloqueado.');
+                        openMicPermissionModal('El permiso del micrófono está bloqueado o denegado. Revisa el ícono de candado/ajustes en tu navegador o abre esta página en una pestaña nueva.');
+                    } else if (event.error === 'aborted') {
+                        // Ignore aborted events caused by replacing a previous instance
+                        return;
+                    } else if (isListeningVoiceCommands) {
+                        // Keep command mode active and inform user without immediately turning off
+                        activateCommandModeFallback('El dictado se detuvo momentáneamente; el modo de voz sigue activo. Toca "Activar micrófono" para reintentar o usa los comandos rápidos.');
                     }
                 };
 
                 rec.onend = () => {
-                    if (isListeningVoiceCommands) {
-                        try { rec.start(); } catch (e) {}
+                    // Only restart if still listening and not in a rapid abort loop
+                    if (isListeningVoiceCommands && voiceRecognition === rec) {
+                        setTimeout(() => {
+                            if (isListeningVoiceCommands && voiceRecognition === rec) {
+                                try {
+                                    rec.start();
+                                } catch (e) {
+                                    activateCommandModeFallback('Modo de voz activo: toca "Activar micrófono" para volver a escuchar o usa los comandos rápidos.');
+                                }
+                            }
+                        }, 350);
                     }
                 };
 
@@ -923,9 +949,7 @@
                 isListeningVoiceCommands = true;
                 rec.start();
             } catch (e) {
-                stopVoiceRecognition();
-                showToast('No se pudo activar el micrófono.');
-                openMicPermissionModal('No se pudo iniciar el micrófono directamente. Toca "Activar micrófono" para solicitar permiso o "Abrir en pestaña".');
+                activateCommandModeFallback('No se pudo mantener el micrófono abierto automáticamente; el modo de voz sigue activo. Toca "Activar micrófono" o usa los comandos.');
             }
         }
 
@@ -1009,7 +1033,6 @@
                 return;
             }
             activateCommandModeFallback('Modo de instrucciones por voz ACTIVADO. Toca "Activar micrófono" para pedir permiso al navegador o usa los botones/campo de instrucción.');
-            requestMicrophoneAndListen();
         }
 
         function speakText(text, force = false) {
