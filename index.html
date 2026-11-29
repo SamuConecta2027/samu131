@@ -899,6 +899,34 @@
 
         function openDisabilityChatbox() {
             disabilityMode = 'unified';
+            stopVoiceRecognition();
+            document.getElementById('citizen-landing').classList.add('hidden');
+            document.getElementById('citizen-confirmation').classList.add('hidden');
+            document.getElementById('citizen-form-container').classList.add('hidden');
+            document.getElementById('disability-chat-container').classList.remove('hidden');
+
+            const banner = document.getElementById('disability-mode-banner');
+            if (banner) {
+                banner.innerHTML = '<strong>Chatbox Persona con Discapacidad:</strong> puedes <strong>escribir</strong> tu mensaje o <strong>mandar audio</strong> hablando lo que ocurre, tu comuna o dirección y teléfono.';
+            }
+
+            if (chatHistory.length === 0) {
+                addChatMessage(
+                    'bot',
+                    'Hola, estás en el chatbox de emergencia para personas con discapacidad. Puedes escribir o mandar un audio indicando qué ocurre, tu comuna, dirección o ubicación y un teléfono.',
+                    voiceEnabled
+                );
+            } else {
+                renderChatMessages();
+                if (voiceEnabled && lastBotChatMessage) {
+                    speakWithSynthesis(lastBotChatMessage);
+                }
+            }
+
+            updateChatSummaryStrip();
+            document.getElementById('disability-chat-heading')?.focus();
+        }
+
         function addChatMessage(sender, text, speakResponse = false, extra = {}) {
             const time = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
             chatHistory.push({ sender, text, time, ...extra });
@@ -1261,6 +1289,9 @@
             if (missing.length > 0) {
                 return `Recibido (${summary}). Para completar la ficha, indícame ${missing.join(' y ')}, o toca "Registrar solicitud de ambulancia" cuando estés listo.`;
             }
+            return `Listo, tengo estos datos: ${summary}${chatDraft.phone ? ` Teléfono: ${chatDraft.phone}.` : ''} Ya puedes tocar "Registrar solicitud de ambulancia" o agregar más detalles.`;
+        }
+
         async function processIncomingChatText(text, isAudioMessage = false, audioUrl = '') {
             const clean = String(text || '').trim();
             if (!clean || isAnalyzingChatWithAI) return;
