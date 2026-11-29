@@ -1006,18 +1006,26 @@
 
         async function requestMicrophoneAndListen() {
             const detail = document.getElementById('mic-permission-detail');
-            let micGranted = false;
+            let audioStream = null;
             try {
                 if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    stream.getTracks().forEach((track) => track.stop());
-                    micGranted = true;
+                    audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
                 }
-                startVoiceRecognition();
+                setTimeout(() => {
+                    if (audioStream) {
+                        try {
+                            audioStream.getTracks().forEach((track) => track.stop());
+                        } catch (e) {}
+                    }
+                    startVoiceRecognition();
+                }, 120);
             } catch (err) {
-                const msg = micGranted
-                    ? 'Micrófono permitido en el dispositivo. Si el dictado automático no inicia en este navegador, usa los comandos rápidos o escribe tu instrucción aquí abajo.'
-                    : 'El navegador o marco bloqueó el hardware del micrófono, pero el modo de instrucciones queda ACTIVADO: usa el campo o los botones rápidos aquí abajo o toca "Abrir en pestaña".';
+                if (audioStream) {
+                    try {
+                        audioStream.getTracks().forEach((track) => track.stop());
+                    } catch (e) {}
+                }
+                const msg = 'El navegador o marco bloqueó el hardware del micrófono, pero el modo de instrucciones queda ACTIVADO: usa el campo o los botones rápidos aquí abajo o toca "Abrir en pestaña".';
                 if (detail) detail.textContent = msg;
                 activateCommandModeFallback(msg);
                 showToast('Modo de instrucciones activado');
@@ -1253,14 +1261,18 @@
             if (mode === 'here') {
                 btnHere.setAttribute('aria-checked', 'true');
                 btnOther.setAttribute('aria-checked', 'false');
-                btnHere.className = 'p-3 rounded-xl border-2 border-samu-blue bg-blue-50 text-left font-bold text-sm text-samu-navy flex items-center gap-2.5 min-h-[48px]';
-                btnOther.className = 'p-3 rounded-xl border-2 border-slate-200 bg-white text-left font-bold text-sm text-slate-700 flex items-center gap-2.5 min-h-[48px]';
+                btnHere.className = 'p-3 rounded-xl border-2 border-samu-blue bg-blue-50 text-left font-bold text-sm text-samu-navy flex items-center gap-2.5 min-h-[48px] cursor-pointer';
+                btnOther.className = 'p-3 rounded-xl border-2 border-slate-200 bg-white text-left font-bold text-sm text-slate-700 flex items-center gap-2.5 min-h-[48px] cursor-pointer';
+                btnHere.innerHTML = '<i class="fa-solid fa-circle-dot text-samu-blue" aria-hidden="true"></i><span>Ocurre donde estoy</span>';
+                btnOther.innerHTML = '<i class="fa-regular fa-circle text-slate-400" aria-hidden="true"></i><span>Ocurre en otro lugar</span>';
                 announceSelection('Emergencia ocurre donde estoy');
             } else {
                 btnOther.setAttribute('aria-checked', 'true');
                 btnHere.setAttribute('aria-checked', 'false');
-                btnOther.className = 'p-3 rounded-xl border-2 border-samu-blue bg-blue-50 text-left font-bold text-sm text-samu-navy flex items-center gap-2.5 min-h-[48px]';
-                btnHere.className = 'p-3 rounded-xl border-2 border-slate-200 bg-white text-left font-bold text-sm text-slate-700 flex items-center gap-2.5 min-h-[48px]';
+                btnOther.className = 'p-3 rounded-xl border-2 border-samu-blue bg-blue-50 text-left font-bold text-sm text-samu-navy flex items-center gap-2.5 min-h-[48px] cursor-pointer';
+                btnHere.className = 'p-3 rounded-xl border-2 border-slate-200 bg-white text-left font-bold text-sm text-slate-700 flex items-center gap-2.5 min-h-[48px] cursor-pointer';
+                btnOther.innerHTML = '<i class="fa-solid fa-circle-dot text-samu-blue" aria-hidden="true"></i><span>Ocurre en otro lugar</span>';
+                btnHere.innerHTML = '<i class="fa-regular fa-circle text-slate-400" aria-hidden="true"></i><span>Ocurre donde estoy</span>';
                 announceSelection('Emergencia ocurre en otro lugar');
             }
         }
