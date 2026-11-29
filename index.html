@@ -2,7 +2,7 @@
 <html lang="es-CL">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>SAMU Conecta 131 — Emergencias y Gestión Prehospitalaria</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -74,7 +74,7 @@
             z-index: 1 !important;
         }
     </style>
-</head>
+<style>[hidden]{display:none!important} #guided-panel button:focus-visible,#guided-panel input:focus-visible{outline:3px solid #D97706;outline-offset:3px}</style></head>
 <body class="pb-20 w-full max-w-full overflow-x-hidden">
 <div role="note" style="position:relative;background:#fff3cd;color:#523800;text-align:center;padding:10px;font: bold 14px system-ui;z-index:1000">DEMO EDUCATIVA · No conectada al SAMU · No envía ambulancias · Usa únicamente datos ficticios. En una emergencia real, llama al 131.</div>
     <!-- Región en vivo para lectores de pantalla -->
@@ -236,28 +236,29 @@
                                 Acceso Asistido · Orientación Inicial
                             </p>
                             <h3 class="text-base sm:text-lg font-black text-samu-navy mt-0.5">
-                                ¿Tienes discapacidad?
+                                ¿Cómo prefieres comunicarte?
                             </h3>
                             <p class="text-xs sm:text-sm text-slate-700 leading-snug mt-1">
-                                Si tienes discapacidad, abre el <strong>chatbox de emergencia</strong> para escribir o mandar audio. Si no, continúa con la solicitud estándar georreferenciada.
+                                Elige atención guiada por voz, chat o formulario. No necesitas declarar una discapacidad.
                             </p>
                         </div>
-                        <button type="button" onclick="announceDisabilityQuestion(true)" aria-label="Escuchar pregunta: ¿Tienes discapacidad?"
+                        <button type="button" onclick="announceDisabilityQuestion(true)" aria-label="Escuchar pregunta: ¿Cómo prefieres comunicarte?"
                             class="px-2.5 py-2 rounded-xl bg-samu-navy hover:bg-slate-800 text-white text-xs font-bold shrink-0 cursor-pointer min-h-[38px]">
                             <i class="fa-solid fa-ear-listen" aria-hidden="true"></i>
                         </button>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button type="button" onclick="openGuided()" class="p-4 rounded-xl bg-emerald-800 text-white font-bold min-h-[56px]">Atención guiada accesible</button>
                         <button type="button" onclick="openDisabilityChatbox()"
                             class="p-3.5 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white font-extrabold text-xs sm:text-sm text-left flex items-center gap-2.5 cursor-pointer min-h-[50px] min-w-0">
                             <i class="fa-solid fa-universal-access text-lg shrink-0" aria-hidden="true"></i>
-                            <span class="break-words">Sí, persona con discapacidad (Chatbox)</span>
+                            <span class="break-words">Chat por texto o audio</span>
                         </button>
                         <button type="button" onclick="selectNoDisabilityFlow()"
                             class="p-3.5 rounded-xl bg-white hover:bg-slate-100 text-samu-navy border-2 border-slate-300 font-extrabold text-xs sm:text-sm text-left flex items-center gap-2.5 cursor-pointer min-h-[50px] min-w-0">
                             <i class="fa-solid fa-location-crosshairs text-samu-red text-lg shrink-0" aria-hidden="true"></i>
-                            <span class="break-words">No, usar mapa y GPS</span>
+                            <span class="break-words">Formulario con ubicación</span>
                         </button>
                     </div>
                 </div>
@@ -297,6 +298,25 @@
             </div>
 
             <!-- Chatbox unificado para personas con discapacidad (texto + audio + ubicación) -->
+            <section id="guided-panel" hidden class="max-w-xl mx-auto bg-white border-2 border-samu-navy rounded-xl p-5 space-y-4" aria-labelledby="guided-title">
+                <h2 id="guided-title" tabindex="-1" class="text-xl font-bold">Atención guiada · DEMO</h2>
+                <p>Sin conexión al SAMU. En una emergencia real llama al 131.</p>
+                <p id="guided-gps" role="status">Ubicación todavía no solicitada.</p>
+                <button type="button" id="guided-locate" onclick="guidedLocate()" class="block w-full p-4 bg-samu-blue text-white rounded-lg">Compartir ubicación del dispositivo</button>
+                <label class="block"><input id="guided-speech" type="checkbox"> Leer preguntas en voz alta (opcional si utilizas VoiceOver)</label>
+                <p id="guided-step" class="font-bold"></p>
+                <h3 id="guided-question" tabindex="-1" class="text-2xl font-bold"></h3>
+                <div id="guided-choices" class="grid grid-cols-1 gap-2"></div>
+                <label for="guided-text" id="guided-label">Tu respuesta</label>
+                <input id="guided-text" class="w-full border rounded-lg p-4" type="text" autocomplete="off">
+                <button id="guided-record" type="button" onclick="guidedRecord()" class="block w-full p-4 bg-emerald-800 text-white rounded-lg">Grabar respuesta</button>
+                <p id="guided-status" role="status"></p>
+                <audio id="guided-playback" controls hidden class="w-full"></audio>
+                <button id="guided-next" type="button" onclick="guidedAnswer(document.getElementById('guided-text').value)" class="block w-full p-4 bg-samu-blue text-white rounded-lg">Confirmar respuesta</button>
+                <button id="guided-skip" type="button" onclick="guidedAnswer('No informado')" class="block w-full p-3 border rounded-lg">No sé / omitir</button>
+                <button type="button" onclick="guidedSubmit()" class="block w-full p-4 bg-red-800 text-white rounded-lg font-bold">Registrar solicitud simulada ahora</button>
+                <button type="button" onclick="closeGuided()" class="block w-full p-3 border rounded-lg">Volver al inicio</button>
+            </section>
             <div id="disability-chat-container" class="hidden max-w-2xl mx-auto bg-white rounded-2xl shadow-xl border-2 border-samu-navy overflow-hidden mb-10" role="region" aria-label="Chatbox de emergencia para personas con discapacidad">
                 <div class="bg-samu-navy text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                     <button type="button" onclick="closeDisabilityChatbox()" class="text-xs sm:text-sm font-bold text-slate-200 hover:text-white flex items-center gap-1.5 min-h-[36px] px-2 cursor-pointer">
@@ -511,7 +531,7 @@
                             <span><i class="fa-solid fa-hand-pointer"></i> Toca o arrastra el mapa para mover el punto.</span>
                             <div class="flex items-center gap-2">
                                 <span id="map-coords-badge" class="font-mono bg-slate-200 px-1.5 py-0.5 rounded">-36.8261, -73.0498</span>
-                                <a id="btn-open-google-maps" href="https://www.google.com/maps?q=-36.8261,-73.0498&z=16" target="_blank" rel="noopener noreferrer"
+                                <a id="btn-open-google-maps" href="#" target="_blank" rel="noopener noreferrer"
                                     class="px-2.5 py-1 bg-samu-blue hover:bg-blue-700 text-white font-bold rounded text-[11px] inline-flex items-center gap-1">
                                     <i class="fa-solid fa-arrow-up-right-from-square"></i> Google Maps
                                 </a>
@@ -873,7 +893,9 @@
         let citizenStep = 1;
         let selectedSymptom = '';
         let locationMode = 'here';
-        let currentCitizenCoords = { lat: DEFAULT_LAT, lng: DEFAULT_LNG, accuracy: null };
+        let currentCitizenCoords = { lat: DEFAULT_LAT, lng: DEFAULT_LNG, accuracy: null, source: "Referencia" };
+        let emergencyPosition = null;
+        let geoEpoch = 0;
 
         let citizenMap = null;
         let citizenMarker = null;
@@ -910,7 +932,7 @@
         // ACCESIBILIDAD Y CHATBOX PERSONA CON DISCAPACIDAD
         // =====================================================================
         function announceDisabilityQuestion(forceSpeak = false) {
-            const msg = '¿Tienes discapacidad? Si tienes discapacidad, abre el módulo con chatbox para escribir o mandar audio. Si no, continúa con la solicitud estándar georreferenciada.';
+            const msg = '¿Cómo prefieres comunicarte? Elige atención guiada, chat por texto o audio, o formulario con ubicación.';
             announceLive(msg);
             if (forceSpeak || voiceEnabled) {
                 voiceEnabled = true;
@@ -930,6 +952,7 @@
         }
 
         function openDisabilityChatbox() {
+            if (!chatHistory.length) resetPosition();
             disabilityMode = 'unified';
             stopVoiceRecognition();
             document.getElementById('citizen-landing').classList.add('hidden');
@@ -1035,7 +1058,7 @@
             const line = document.getElementById('chat-summary-line');
             const preview = document.getElementById('chat-live-coords-preview');
             if (preview) {
-                preview.textContent = `${currentCitizenCoords.lat.toFixed(4)}, ${currentCitizenCoords.lng.toFixed(4)}`;
+                preview.textContent = emergencyPosition ? `${emergencyPosition.lat.toFixed(4)}, ${emergencyPosition.lng.toFixed(4)}` : 'Sin GPS válido';
             }
             if (!line) return;
             const locText = chatDraft.address
@@ -1097,43 +1120,15 @@
         }
 
         function sendWhatsAppStyleCurrentLocation() {
-            const commune = chatDraft.commune || document.getElementById('field-commune')?.value || 'Concepción';
-            if (navigator.geolocation) {
-                showToast('Obteniendo tu ubicación actual...');
-                navigator.geolocation.getCurrentPosition(
-                    (pos) => {
-                        sendWhatsAppStyleLocationCard(
-                            pos.coords.latitude,
-                            pos.coords.longitude,
-                            commune,
-                            'Ubicación actual compartida', pos.coords.accuracy
-                        );
-                    },
-                    () => {
-                        sendWhatsAppStyleLocationCard(
-                            currentCitizenCoords.lat,
-                            currentCitizenCoords.lng,
-                            commune,
-                            `Ubicación en ${commune}`
-                        );
-                    },
-                    { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
-                );
-            } else {
-                sendWhatsAppStyleLocationCard(
-                    currentCitizenCoords.lat,
-                    currentCitizenCoords.lng,
-                    commune,
-                    `Ubicación en ${commune}`
-                );
-            }
+            requestPosition((point) => {
+                if (!point) { chatDraft.hasGPS = false; if(chatDraft.address.startsWith("GPS del dispositivo")) chatDraft.address=""; updateChatSummaryStrip(); addChatMessage('bot','No se obtuvo GPS. Escribe la dirección real de prueba.',true); return; }
+                sendWhatsAppStyleLocationCard(point.lat,point.lng,chatDraft.commune,'GPS del dispositivo; verificar lugar del paciente',point.accuracy);
+            });
         }
-
         function sendWhatsAppStyleSelectedCommuneLocation() {
-            const sel = document.getElementById('chat-loc-commune-select');
-            const commune = sel?.value || 'Concepción';
-            const [lat, lng] = COMMUNE_COORDS[commune] || [DEFAULT_LAT, DEFAULT_LNG];
-            sendWhatsAppStyleLocationCard(lat, lng, commune, `Ubicación en ${commune}`);
+            chatDraft.commune = document.getElementById('chat-loc-commune-select').value;
+            updateChatSummaryStrip(); toggleChatLocationPicker(false);
+            addChatMessage('bot','Comuna informada. Indica calle y número; no se ha enviado un punto GPS.',true);
         }
 
         function extractPhoneNumberFromText(rawText) {
@@ -1333,7 +1328,7 @@
         }
 
         function captureChatLocation() {
-            toggleChatLocationPicker();
+            sendWhatsAppStyleCurrentLocation();
         }
 
         function cleanupMicResources() {
@@ -1958,6 +1953,7 @@
         }
 
         function switchView(viewName) {
+            if(viewName !== "citizen" && !document.getElementById("guided-panel").hidden) closeGuided();
             const citizenView = document.getElementById('view-citizen');
             const dispatchView = document.getElementById('view-dispatch');
             const tabCitizen = document.getElementById('tab-citizen');
@@ -1981,6 +1977,7 @@
         }
 
         function startCitizenRequest() {
+            resetPosition();
             document.getElementById('citizen-landing').classList.add('hidden');
             document.getElementById('citizen-confirmation').classList.add('hidden');
             document.getElementById('disability-chat-container').classList.add('hidden');
@@ -1993,6 +1990,7 @@
         }
 
         function cancelCitizenForm() {
+            resetPosition();
             document.getElementById('citizen-form-container').classList.add('hidden');
             document.getElementById('citizen-landing').classList.remove('hidden');
             document.getElementById('citizen-main-heading')?.focus();
@@ -2000,6 +1998,7 @@
         }
 
         function closeDisabilityChatbox() {
+            resetPosition(); chatDraft.hasGPS=false;
             stopVoiceRecognition();
             cleanupMicResources();
             document.getElementById('disability-chat-container').classList.add('hidden');
@@ -2008,6 +2007,7 @@
         }
 
         function returnToLanding() {
+            resetPosition(); chatHistory=[]; chatDraft={commune:"Concepción",address:"",phone:"",symptom:"",notes:"",hasGPS:false}; Object.keys(chatAnswers).forEach(k=>delete chatAnswers[k]); pendingAudio=null;
             stopVoiceRecognition();
             cleanupMicResources();
             document.getElementById('citizen-confirmation')?.classList.add('hidden');
@@ -2080,10 +2080,10 @@
         // MAPA, GPS Y COMUNAS
         // =====================================================================
         function updateGoogleMapsLink() {
-            const linkEl = document.getElementById('btn-open-google-maps');
-            if (linkEl) {
-                linkEl.href = `https://www.google.com/maps?q=${currentCitizenCoords.lat.toFixed(6)},${currentCitizenCoords.lng.toFixed(6)}&z=16`;
-            }
+            const link = document.getElementById('btn-open-google-maps');
+            if(!link) return;
+            if(emergencyPosition) { link.href=mapsURL(emergencyPosition.lat,emergencyPosition.lng); link.style.display=''; }
+            else { link.removeAttribute('href'); link.style.display='none'; }
         }
 
         function updateCoordsFromCanvasPoint(clientX, clientY) {
@@ -2104,6 +2104,7 @@
                 dy: clampedY - rect.height / 2
             };
 
+            emergencyPosition = null;
             currentCitizenCoords = {
                 lat: Number((baseCoords[0] - normY * 0.025).toFixed(6)),
                 lng: Number((baseCoords[1] + normX * 0.03).toFixed(6)),
@@ -2255,7 +2256,7 @@
 
                     citizenMarker.on('dragend', function (e) {
                         const pos = e.target.getLatLng();
-                        currentCitizenCoords = { lat: pos.lat, lng: pos.lng, accuracy: null, source: "Punto manual" };
+                        emergencyPosition = null; currentCitizenCoords = { lat: pos.lat, lng: pos.lng, accuracy: null, source: "Punto manual" };
                         updateGoogleMapsLink();
                         const badge = document.getElementById('map-coords-badge');
                         if (badge) badge.textContent = `${pos.lat.toFixed(4)}, ${pos.lng.toFixed(4)}`;
@@ -2283,6 +2284,7 @@
         }
 
         function applyLocationCoords(lat, lng, accuracy, sourceLabel) {
+            if (sourceLabel === "GPS" && validPoint(lat,lng) && Number.isFinite(accuracy) && accuracy >= 0) emergencyPosition = {lat,lng,accuracy,source:"GPS",timestamp:Date.now()};
             currentCitizenCoords = {
                 lat: Number(lat.toFixed(6)),
                 lng: Number(lng.toFixed(6)),
@@ -2346,24 +2348,8 @@
         }
 
         function captureCitizenGPS() {
-            const statusEl = document.getElementById('gps-status-msg');
-            if (statusEl) statusEl.textContent = 'Buscando ubicación GPS...';
-            speakText('Solicitando ubicación GPS.');
-
-            if (!navigator.geolocation) {
-                fallbackNetworkLocation();
-                return;
-            }
-
-            navigator.geolocation.getCurrentPosition(
-                (pos) => {
-                    applyLocationCoords(pos.coords.latitude, pos.coords.longitude, Math.round(pos.coords.accuracy), 'GPS');
-                },
-                () => {
-                    fallbackNetworkLocation();
-                },
-                { enableHighAccuracy: true, timeout: 7000, maximumAge: 0 }
-            );
+            document.getElementById('gps-status-msg').textContent = 'Buscando ubicación del dispositivo...';
+            requestPosition(point => { if(point) applyLocationCoords(point.lat,point.lng,point.accuracy,'GPS'); else fallbackNetworkLocation(); });
         }
 
         // =====================================================================
@@ -2418,7 +2404,7 @@
                 <p><strong>Solicitante:</strong> ${escapeHtml(name)}</p>
                 <p><strong>Emergencia:</strong> ${escapeHtml(selectedSymptom)}</p>
                 <p><strong>Observaciones:</strong> ${escapeHtml(notes)}</p>
-                <p><strong>Coordenadas:</strong> ${currentCitizenCoords.lat.toFixed(5)}, ${currentCitizenCoords.lng.toFixed(5)}</p>
+                <p><strong>Coordenadas:</strong> ${emergencyPosition ? `${emergencyPosition.lat.toFixed(5)}, ${emergencyPosition.lng.toFixed(5)}` : 'Sin GPS válido'}</p>
             `;
         }
 
@@ -2447,6 +2433,7 @@
         }
 
         function submitCitizenRequest() {
+            geoEpoch++;
             let id; do { id = 'SAMU-' + Math.floor(100000 + Math.random() * 900000); } while (requestsStore.some(r => r.id === id));
             const nowStr = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
             const commune = document.getElementById('field-commune')?.value || 'Concepción';
@@ -2465,14 +2452,15 @@
                 name,
                 symptom: selectedSymptom || 'Otra emergencia',
                 notes,
-                lat: currentCitizenCoords.lat,
-                lng: currentCitizenCoords.lng,
+                lat: emergencyPosition?.lat ?? null,
+                lng: emergencyPosition?.lng ?? null,
                 priority: 'Pendiente de evaluación',
                 unit: '',
                 status: 'Solicitud recibida',
                 chatMessages: [],
-                locationSource: currentCitizenCoords.source || 'Referencia de mapa no confirmada',
-                accuracy: currentCitizenCoords.accuracy
+                locationSource: emergencyPosition?.source || 'Sin coordenadas verificables',
+                accuracy: emergencyPosition?.accuracy ?? null,
+                locationTimestamp: emergencyPosition?.timestamp ?? null
             };
 
             requestsStore.unshift(newReq);
@@ -2483,6 +2471,7 @@
         }
 
         function showConfirmationCard(req) {
+            document.getElementById("guided-panel").hidden = true;
             currentTrackedTicketId = req.id;
             document.getElementById('citizen-form-container').classList.add('hidden');
             document.getElementById('citizen-landing').classList.add('hidden');
@@ -2733,8 +2722,12 @@
 
             document.getElementById('reg-ticket-id').textContent = `${req.id} — ${req.symptom}`;
             document.getElementById('reg-patient-info').textContent = `${req.name} · Tel: ${req.phone}`;
-            document.getElementById('reg-location-info').textContent = `${req.commune}, ${req.address} (${req.lat.toFixed(4)}, ${req.lng.toFixed(4)}) · ${req.locationSource || "Ubicación simulada"}`;
-            document.getElementById('reg-gmaps-link').href = `https://www.google.com/maps?q=${req.lat},${req.lng}&z=16`;
+            const link = document.getElementById('reg-gmaps-link');
+            const valid = validPoint(req.lat, req.lng) && req.locationSource === 'GPS';
+            document.getElementById('reg-location-info').textContent = `${req.commune || 'Comuna no informada'}, ${req.address || 'Sin dirección'} · ${valid ? `GPS del dispositivo: ${req.lat}, ${req.lng}; precisión estimada ${Math.round(req.accuracy)} m; ${new Date(req.locationTimestamp).toLocaleString('es-CL')}. Verificar lugar del paciente.` : 'Sin GPS válido. Verificar dirección con solicitante.'}`;
+            link.hidden = !valid;
+            link.style.display = valid ? '' : 'none';
+            if(valid) link.href = mapsURL(req.lat, req.lng); else link.removeAttribute('href');
 
             renderRegulatorChatThread(req);
 
@@ -2829,6 +2822,90 @@
             if (req) { req.source = 'Chat accesible (demo)'; req.chatMessages = history; }
             renderDispatchBoard();
         }
+        function validPoint(lat,lng) {return Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180;}
+        function mapsURL(lat,lng) {return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lat+','+lng);}
+        function resetPosition() {geoEpoch++; emergencyPosition=null; currentCitizenCoords={lat:DEFAULT_LAT,lng:DEFAULT_LNG,accuracy:null,source:'Referencia'}; updateGoogleMapsLink();}
+        function requestPosition(callback) {
+            const epoch=++geoEpoch;
+            emergencyPosition=null; updateGoogleMapsLink();
+            const fail=()=>{if(epoch===geoEpoch) callback(null);};
+            if(!navigator.geolocation){fail();return;}
+            navigator.geolocation.getCurrentPosition(pos=>{
+                if(epoch!==geoEpoch)return;
+                const {latitude:lat,longitude:lng,accuracy}=pos.coords;
+                if(!validPoint(lat,lng)||!Number.isFinite(accuracy)||accuracy<0){fail();return;}
+                emergencyPosition={lat,lng,accuracy,source:'GPS',timestamp:pos.timestamp||Date.now()};
+                currentCitizenCoords={...emergencyPosition}; updateGoogleMapsLink(); callback(emergencyPosition);
+            },fail,{enableHighAccuracy:true,maximumAge:0,timeout:12000});
+        }
+        const guidedQuestions=[['address','¿Dónde está la persona que necesita ayuda? Indica comuna, calle y número o referencia.'],['consciousness','¿La persona está consciente?'],['breathing','¿La persona respira normalmente?'],['symptom','¿Qué ocurrió o qué le sucede?'],['phone','¿Cuál es el teléfono de contacto?']];
+        let guidedIndex=0,guidedData={},guidedHistory=[],guidedRecorder=null,guidedStream=null,guidedBusy=false,guidedSession=0,guidedPending=null;
+        const ge=id=>document.getElementById(id);
+        function openGuided(){
+            resetPosition(); guidedSession++; guidedIndex=0; guidedData={}; guidedHistory=[]; guidedPending=null; guidedBusy=false;
+            ge('citizen-landing').classList.add('hidden'); ge('guided-panel').hidden=false;
+            ge('guided-gps').textContent='Comparte tu ubicación si estás junto al paciente.';
+            guidedRender();
+        }
+        function guidedLocate(){
+            ge('guided-gps').textContent='Buscando ubicación...';
+            requestPosition(p=>{ge('guided-gps').textContent=p?`Ubicación del dispositivo obtenida. Precisión estimada ${Math.round(p.accuracy)} metros. Confirma que corresponde al paciente.`:'No se obtuvo ubicación. Indica la dirección con voz o texto.';});
+        }
+        function guidedRender(){
+            const q=guidedQuestions[guidedIndex];
+            ge('guided-step').textContent=q?`Pregunta ${guidedIndex+1} de ${guidedQuestions.length}`:'Preguntas completadas';
+            ge('guided-question').textContent=q?q[1]:'Puedes registrar la solicitud simulada.';
+            ge('guided-text').value=''; ge('guided-status').textContent=''; ge('guided-playback').hidden=true;
+            ge('guided-choices').replaceChildren();
+            const binary=q&&['consciousness','breathing'].includes(q[0]);
+            if(binary) for(const label of ['Sí','No','No sé']) {const b=document.createElement('button');b.type='button';b.className='p-4 border-2 rounded-lg font-bold';b.textContent=label;b.onclick=()=>guidedAnswer(label);ge('guided-choices').append(b);}
+            for(const id of ['guided-text','guided-label','guided-record','guided-next','guided-skip'])ge(id).hidden=!q;
+            ge('guided-question').focus();
+            if(ge('guided-speech').checked)speakWithSynthesis(ge('guided-question').textContent);
+        }
+        function guidedAnswer(text){
+            if(guidedRecorder?.state==='recording'||!guidedQuestions[guidedIndex])return;
+            if(guidedBusy){ge('guided-status').textContent='Puedes registrar la solicitud ahora. Espera la transcripción para continuar las preguntas.';return;}
+            text=String(text||'').trim(); if(!text){ge('guided-status').textContent='Indica una respuesta o elige omitir.';return;}
+            const key=guidedQuestions[guidedIndex][0];
+            if(['consciousness','breathing'].includes(key)&&! /^(sí|si|no|no sé|no se|no informado)$/i.test(text)){ge('guided-status').textContent='Elige Sí, No o No sé para confirmar.';return;}
+            guidedData[key]=text;
+            guidedHistory.push({sender:'user',text:guidedQuestions[guidedIndex][1]+' '+text,time:new Date().toLocaleTimeString('es-CL')});
+            if(guidedPending){guidedPending.text+=' · Respuesta confirmada: '+text;guidedPending=null;}
+            guidedIndex++; guidedRender();
+        }
+        async function guidedRecord(){
+            if(guidedRecorder?.state==='recording'){guidedRecorder.stop();return;}
+            if(guidedBusy||!guidedQuestions[guidedIndex])return;
+            const session=guidedSession; guidedBusy=true; window.speechSynthesis?.cancel();
+            try{
+                const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+                if(session!==guidedSession){stream.getTracks().forEach(t=>t.stop());return;}
+                guidedStream=stream; const r=new MediaRecorder(stream);guidedRecorder=r;const chunks=[];
+                r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+                r.onerror=()=>{stream.getTracks().forEach(t=>t.stop());if(session===guidedSession){guidedBusy=false;ge('guided-status').textContent='Error de grabación.';ge('guided-record').textContent='Grabar respuesta';}};
+                r.onstop=async()=>{
+                    stream.getTracks().forEach(t=>t.stop());if(session!==guidedSession)return;
+                    const blob=new Blob(chunks,{type:r.mimeType||'audio/webm'});ge('guided-record').textContent='Grabar respuesta';
+                    if(!blob.size){guidedBusy=false;ge('guided-status').textContent='No se grabó audio.';return;}
+                    const m={sender:'user',channel:'audio',audioUrl:URL.createObjectURL(blob),text:'Audio original sin verificar',time:new Date().toLocaleTimeString('es-CL')};guidedHistory.push(m);guidedPending=m;
+                    ge('guided-playback').src=m.audioUrl;ge('guided-playback').hidden=false;ge('guided-status').textContent='Audio conservado. Transcribiendo...';
+                    // Permite registrar el caso aun cuando Whisper esté descargando.
+                    try{const t=await transcribeRecordedAudioLocal(blob);m.text='Transcripción sin verificar: '+t;if(session!==guidedSession)return;ge('guided-text').value=t;ge('guided-status').textContent=t?'Revisa y confirma la respuesta, o elige omitir.':'Sin texto reconocido. Puedes omitir.';if(ge('guided-speech').checked&&t)speakWithSynthesis('Transcripción sin verificar: '+t);}
+                    catch(e){if(session===guidedSession)ge('guided-status').textContent='No se pudo transcribir. El audio se conserva.';}
+                    finally{if(session===guidedSession)guidedBusy=false;}
+                };
+                r.start();ge('guided-record').textContent='Detener grabación';ge('guided-status').textContent='Grabando';setTimeout(()=>{if(r.state==='recording')r.stop();},60000);
+            }catch(e){if(session===guidedSession){guidedBusy=false;ge('guided-status').textContent='Micrófono no disponible. Usa texto o las opciones.';}}
+        }
+        function guidedSubmit(){
+            if(guidedRecorder?.state==='recording'){ge('guided-status').textContent='Detén la grabación primero para conservarla.';return;}
+            geoEpoch++; const p=emergencyPosition;
+            let id; do {id='SAMU-'+Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();} while(requestsStore.some(r=>r.id===id));
+            const req={id,source:'Atención guiada (demo)',time:new Date().toLocaleTimeString('es-CL'),commune:'',address:guidedData.address||'No informada',phone:guidedData.phone||'No informado',name:'Solicitante',symptom:guidedData.symptom||'Por determinar',notes:JSON.stringify(guidedData),lat:p?.lat??null,lng:p?.lng??null,accuracy:p?.accuracy??null,locationSource:p?.source||'Sin coordenadas verificables',locationTimestamp:p?.timestamp??null,priority:'Pendiente de evaluación',unit:'',status:'Solicitud recibida',chatMessages:guidedHistory.slice()};
+            requestsStore.unshift(req); guidedSession++; guidedBusy=false; showConfirmationCard(req);renderDispatchBoard();addAuditLog('Solicitud guiada simulada '+req.id);ge('conf-ticket-id').setAttribute('tabindex','-1');ge('conf-ticket-id').focus();
+        }
+        function closeGuided(){guidedSession++;geoEpoch++;if(guidedRecorder?.state==='recording')guidedRecorder.stop();guidedStream?.getTracks().forEach(t=>t.stop());window.speechSynthesis?.cancel();ge('guided-panel').hidden=true;ge('citizen-landing').classList.remove('hidden');ge('citizen-main-heading')?.focus();}
         document.addEventListener('click', e => {
             if (e.target.closest('[data-demo-call]')) { e.preventDefault(); e.stopImmediatePropagation(); showToast('Llamada simulada. En emergencia real, marca 131 en tu teléfono.'); }
         }, true);
@@ -2854,7 +2931,7 @@
             drawUrbanFallbackMap('Concepción');
             updateChatSummaryStrip();
             setTimeout(() => {
-                announceLive('¿Tienes discapacidad? Elige el módulo con chatbox para escribir o mandar audio, o continúa con la solicitud estándar.');
+                announceLive('¿Cómo prefieres comunicarte? Elige atención guiada, chat o formulario.');
             }, 300);
         });
     </script>
