@@ -865,6 +865,8 @@
         let activeMediaRecorder = null;
         let recordedAudioChunks = [];
         let activeMicStream = null;
+        let activeAudioSpeechRecognition = null;
+        let liveAudioTranscriptBuffer = '';
         let chatDraft = {
             commune: 'Concepción',
             address: '',
@@ -1347,6 +1349,15 @@
         }
 
         function cleanupMicResources() {
+            if (activeAudioSpeechRecognition) {
+                try {
+                    activeAudioSpeechRecognition.onresult = null;
+                    activeAudioSpeechRecognition.onerror = null;
+                    activeAudioSpeechRecognition.onend = null;
+                    activeAudioSpeechRecognition.stop();
+                } catch (e) {}
+                activeAudioSpeechRecognition = null;
+            }
             if (activeMediaRecorder) {
                 try {
                     if (activeMediaRecorder.state !== 'inactive') {
@@ -1446,59 +1457,31 @@
                     } catch (jsonErr) {
                         const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
                         try {
-                            const parsedFallback = JSON.parse(cleaned);
-                            if (parsedFallback && typeof parsedFallback.transcript === 'string') {
-                                return parsedFallback.transcript.trim();
-                            }
-                        } catch (e2) {}
-                        return cleaned.replace(/^["']|["']$/g, '').trim();
-                    }
-                    return '';
-                } catch (err) {
-                    if (attempt < delays.length) {
-                        await new Promise((r) => setTimeout(r, delays[attempt]));
-                        continue;
-                    }
-                    return '';
-                }
-            }
-            return '';
-        }
+        function startLiveSpeechWhileRecording() {
+            liveAudioTranscriptBuffer = '';
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRec) return;
 
-        function recognizeSpeechFallbackOnce() {
-            return new Promise((resolve) => {
-                const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-                if (!SpeechRec) {
-                    resolve('');
-                    return;
-                }
-                try {
-                    const rec = new SpeechRec();
-                    rec.lang = 'es-CL';
-                    rec.interimResults = false;
-                    rec.maxAlternatives = 1;
-                    let settled = false;
-                    const done = (val) => {
-                        if (!settled) {
-                            settled = true;
-                            resolve(String(val || '').trim());
-                        }
-                    };
-                    rec.onresult = (ev) => {
-                        const txt = ev?.results?.[0]?.[0]?.transcript || '';
-                        done(txt);
-                    };
-                    rec.onerror = () => done('');
-                    rec.onend = () => done('');
-                    rec.start();
-                    setTimeout(() => {
-                        try { rec.stop(); } catch (e) {}
-                        done('');
-                    }, 5000);
-                } catch (e) {
-                    resolve('');
-                }
-            });
+            try {
+                const rec = new SpeechRec();
+                rec.lang = 'es-CL';
+                rec.continuous = true;
+                rec.interimResults = true;
+                rec.onresult = (event) => {
+                    let finalAndInterim = '';
+                    for (let i = 0; i < event.results.length; i++) {
+                        const txt = event.results[i]?.[0]?.transcript || '';
+                        if (txt) finalAndInterim += (finalAndInterim ? ' ' : '') + txt.trim();
+                    }
+                    if (finalAndInterim.trim()) {
+                        liveAudioTranscriptBuffer = finalAndInterim.trim();
+                    }
+                };
+                rec.onerror = () => {};
+                rec.onend = () => {};
+                activeAudioSpeechRecognition = rec;
+                rec.start();
+            } catch (e) {}
         }
 
         async function recordAudioMessageForChat() {
@@ -1507,6 +1490,11 @@
 
             // Si ya está grabando, al tocar nuevamente detiene y envía el audio
             if (activeMediaRecorder && activeMediaRecorder.state === 'recording') {
+                if (activeAudioSpeechRecognition) {
+                    try {
+                        activeAudioSpeechRecognition.stop();
+                    } catch (e) {}
+                }
                 activeMediaRecorder.stop();
                 return;
             }
@@ -1535,6 +1523,8 @@
                     : new MediaRecorder(stream);
 
                 activeMediaRecorder = recorder;
+                startLiveSpeechWhileRecording();
+
                 if (audioBtn) audioBtn.classList.add('ring-2', 'ring-amber-300', 'bg-red-700');
                 if (audioLabel) audioLabel.textContent = 'Detener y enviar';
                 showToast('Grabando audio... toca "Detener y enviar" al terminar');
@@ -1550,6 +1540,12 @@
                     const audioBlob = new Blob(recordedAudioChunks, { type: mimeUsed });
                     const audioUrl = URL.createObjectURL(audioBlob);
 
+                    if (activeAudioSpeechRecognition) {
+                        try {
+                            activeAudioSpeechRecognition.stop();
+                        } catch (e) {}
+                        activeAudioSpeechRecognition = null;
+                    }
                     if (activeMicStream) {
                         try {
                             activeMicStream.getTracks().forEach((t) => t.stop());
@@ -1570,7 +1566,7 @@
                     isAnalyzingChatWithAI = true;
                     const aiStatusEl = document.getElementById('disability-chat-ai-status');
                     const aiStatusTextEl = document.getElementById('disability-chat-ai-status-text');
-                    if (aiStatusTextEl) aiStatusTextEl.textContent = 'Transcribiendo y analizando audio con IA...';
+                    if (aiStatusTextEl) aiStatusTextEl.textContent = 'Transcribiendo y analizando audio...';
                     if (aiStatusEl) aiStatusEl.classList.remove('hidden');
 
                     let transcript = '';
@@ -1578,6 +1574,13 @@
                         transcript = await transcribeRecordedAudioWithGemini(audioBlob, mimeUsed);
                     } catch (err) {
                         transcript = '';
+                    }
+
+                    if (!transcript && liveAudioTranscriptBuffer) {
+                        transcript = liveAudioTranscriptBuffer;
+                    }
+                    if (!transcript) {
+                        transcript = await recognizeSpeechFallbackOnce();
                     }
 
                     isAnalyzingChatWithAI = false;
@@ -1593,14 +1596,22 @@
                             time
                         });
                         renderChatMessages();
+
+                        const chatInput = document.getElementById('disability-chat-input');
+                        if (chatInput) {
+                            chatInput.placeholder = 'Escribe aquí lo que dijiste en el audio y presiona Enviar...';
+                            chatInput.focus();
+                        }
+
                         addChatMessage(
                             'bot',
-                            'No se pudo transcribir el audio automáticamente (puede deberse a conexión, duración del audio o límite de respuesta). Tu audio quedó adjunto; también puedes escribir lo ocurrido en el chat.',
+                            'No se pudo transcribir el audio automáticamente (puede deberse a falta de clave API/conexión o límite de respuesta). Tu audio quedó adjunto; escribe aquí lo que dijiste y presiona Enviar.',
                             true
                         );
                         return;
                     }
 
+                    liveAudioTranscriptBuffer = '';
                     await processIncomingChatText(transcript, true, audioUrl);
                 };
 
