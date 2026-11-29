@@ -796,6 +796,7 @@
         let disabilityMode = 'unified';
         let chatHistory = [];
         let lastBotChatMessage = '';
+        let isAnalyzingChatWithAI = false;
         let chatDraft = {
             commune: 'Concepción',
             address: '',
@@ -806,7 +807,7 @@
         };
 
         // =====================================================================
-        // DISABILITY ENTRY & UNIFIED CHATBOX (TEXT + VOICE/AUDIO)
+        // DISABILITY ENTRY & UNIFIED CHATBOX (TEXT + VOICE/AUDIO + GEMINI AI)
         // =====================================================================
         function announceDisabilityQuestion(forceSpeak = false) {
             const msg = '¿Tienes discapacidad? Si tienes discapacidad, abre el módulo con chatbox para escribir o mandar audio. Si no, continúa con la solicitud estándar georreferenciada.';
@@ -912,14 +913,25 @@
             line.textContent = `Ubicación: ${locText} · Motivo: ${chatDraft.symptom || 'Por indicar'} · Teléfono: ${chatDraft.phone || 'Por indicar'}`;
         }
 
-        function extractEmergencyDataFromText(rawText) {
+        function applyExtractedEmergencyData(rawText, aiData = null) {
             const raw = String(rawText || '').trim();
             const norm = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-            const matchedCommune = Object.keys(COMMUNE_COORDS).find((c) => {
-                const normC = c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-                return norm.includes(normC);
-            });
+            // 1. Comuna (prioriza IA si corresponde a una comuna conocida)
+            let matchedCommune = null;
+            if (aiData && aiData.commune) {
+                const aiNorm = String(aiData.commune).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                matchedCommune = Object.keys(COMMUNE_COORDS).find((c) => {
+                    const normC = c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                    return normC === aiNorm || aiNorm.includes(normC) || normC.includes(aiNorm);
+                });
+            }
+            if (!matchedCommune) {
+                matchedCommune = Object.keys(COMMUNE_COORDS).find((c) => {
+                    const normC = c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                    return norm.includes(normC);
+                });
+            }
             if (matchedCommune) {
                 chatDraft.commune = matchedCommune;
                 const communeSelect = document.getElementById('field-commune');
@@ -929,17 +941,23 @@
                 }
             }
 
+            // 2. Teléfono
+            const aiPhone = aiData && aiData.phone ? String(aiData.phone).replace(/[^\d+]/g, '').trim() : '';
             const phoneMatch = raw.match(/(?:\+?56\s*)?9?\s*\d[\d\s-]{6,11}/);
-            if (phoneMatch) {
-                const cleanedPhone = phoneMatch[0].replace(/[^\d+]/g, '').trim();
-                if (cleanedPhone.length >= 8) {
-                    chatDraft.phone = cleanedPhone;
-                    const phoneInput = document.getElementById('field-phone');
-                    if (phoneInput) phoneInput.value = cleanedPhone;
-                }
+            const cleanedPhone = aiPhone.length >= 8
+                ? aiPhone
+                : (phoneMatch ? phoneMatch[0].replace(/[^\d+]/g, '').trim() : '');
+            if (cleanedPhone && cleanedPhone.length >= 8) {
+                chatDraft.phone = cleanedPhone;
+                const phoneInput = document.getElementById('field-phone');
+                if (phoneInput) phoneInput.value = cleanedPhone;
             }
 
-            if (norm.includes('inconsciente') || norm.includes('desmayo') || norm.includes('no responde')) {
+            // 3. Motivo / síntoma
+            const validSymptoms = SYMPTOM_OPTIONS.map((s) => s.label);
+            if (aiData && aiData.symptom && validSymptoms.includes(aiData.symptom)) {
+                chatDraft.symptom = aiData.symptom;
+            } else if (norm.includes('inconsciente') || norm.includes('desmayo') || norm.includes('no responde')) {
                 chatDraft.symptom = 'Persona inconsciente';
             } else if (norm.includes('respirar') || norm.includes('aire') || norm.includes('ahogo') || norm.includes('disnea')) {
                 chatDraft.symptom = 'Dificultad respiratoria';
@@ -961,36 +979,125 @@
                 selectedSymptom = chatDraft.symptom;
             }
 
-            const addrMatch = raw.match(/(?:calle|pasaje|avenida|av\.?|camino|sector|villa|poblacion|km)\s+[a-z0-9áéíóúñ\s#-]{2,45}/i);
-            if (addrMatch) {
-                chatDraft.address = addrMatch[0].trim();
+            // 4. Dirección o referencia (incluye calles sin palabra "calle", como "Freire 1627")
+            let detectedAddress = aiData && aiData.address ? String(aiData.address).trim() : '';
+            if (!detectedAddress) {
+                const explicitMatch = raw.match(/(?:en\s+|calle\s+|pasaje\s+|avenida\s+|av\.?\s+|camino\s+|sector\s+|villa\s+|poblacion\s+|km\s*)([a-záéíóúñ0-9\s#-]{2,50})/i);
+                if (explicitMatch) {
+                    detectedAddress = explicitMatch[1]
+                        .replace(/\b(concepcion|talcahuano|hualpen|penco|tome|florida|hualqui|chiguayante|san pedro de la paz|coronel|lota|santa juana|arauco|curanilahue|lebu|los alamos|canete|contulmo|tirua)\b.*$/i, '')
+                        .trim();
+                }
+            }
+            if (detectedAddress) {
+                chatDraft.address = detectedAddress;
                 const addrInput = document.getElementById('field-address');
                 if (addrInput) addrInput.value = chatDraft.address;
             }
 
-            chatDraft.notes = chatDraft.notes ? `${chatDraft.notes} | ${raw}` : raw;
+            // 5. Observaciones / contexto clínico
+            const detailNote = aiData && aiData.clinicalSummary ? `${raw} (${aiData.clinicalSummary})` : raw;
+            chatDraft.notes = chatDraft.notes ? `${chatDraft.notes} | ${detailNote}` : detailNote;
             const notesInput = document.getElementById('field-notes');
             if (notesInput) notesInput.value = chatDraft.notes;
 
             updateChatSummaryStrip();
         }
 
-        function buildAssistantReply() {
+        async function interpretEmergencyWithGemini(userMessage) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const systemPrompt = [
+                "Eres un asistente de triaje y comunicación de emergencia SAMU 131 en Chile (regiones de Concepción y Arauco).",
+                "Analiza el mensaje del usuario (escrito o transcrito de audio) y extrae los datos de emergencia de forma precisa.",
+                "Comunas válidas si se mencionan: Concepción, Talcahuano, Hualpén, Penco, Tomé, Florida, Hualqui, Chiguayante, San Pedro de la Paz, Coronel, Lota, Santa Juana, Arauco, Curanilahue, Lebu, Los Álamos, Cañete, Contulmo, Tirúa.",
+                "Motivos válidos: Persona inconsciente, Dificultad respiratoria, Dolor intenso en el pecho, Accidente de tránsito, Caída o traumatismo, Convulsiones, Sangrado importante, Otra emergencia.",
+                "Si el usuario escribe una dirección como 'Freire 1627', 'Los Carrera 450' o 'en sector Michaihue', extráela en address.",
+                "Redacta en assistantReply una respuesta breve, clara y empática en español chileno que confirme lo entendido y pida amablemente solo lo que falte (dirección/referencia o teléfono) o invite a registrar la solicitud."
+            ].join(" ");
+
+            const payload = {
+                contents: [
+                    {
+                        role: "user",
+                        parts: [
+                            { text: `Datos actuales conocidos: comuna=${chatDraft.commune}, dirección=${chatDraft.address || 'no indicada'}, teléfono=${chatDraft.phone || 'no indicado'}, motivo=${chatDraft.symptom || 'no indicado'}. Nuevo mensaje del usuario: "${userMessage}"` }
+                        ]
+                    }
+                ],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            commune: { type: "STRING" },
+                            address: { type: "STRING" },
+                            phone: { type: "STRING" },
+                            symptom: { type: "STRING" },
+                            clinicalSummary: { type: "STRING" },
+                            assistantReply: { type: "STRING" }
+                        },
+                        required: ["assistantReply"]
+                    }
+                }
+            };
+
+            const delays = [1000, 2000, 4000];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        if ((response.status === 429 || response.status >= 500) && attempt < delays.length) {
+                            await new Promise((r) => setTimeout(r, delays[attempt]));
+                            continue;
+                        }
+                        return null;
+                    }
+
+                    const result = await response.json();
+                    const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!rawJson) return null;
+                    return JSON.parse(rawJson);
+                } catch (err) {
+                    if (attempt < delays.length) {
+                        await new Promise((r) => setTimeout(r, delays[attempt]));
+                        continue;
+                    }
+                    return null;
+                }
+            }
+            return null;
+        }
+
+        function buildAssistantReply(aiData = null) {
+            if (aiData && aiData.assistantReply && String(aiData.assistantReply).trim()) {
+                return String(aiData.assistantReply).trim();
+            }
+
             const missing = [];
             if (!chatDraft.symptom) missing.push('qué está ocurriendo');
             if (!chatDraft.address && !chatDraft.hasGPS) missing.push('una dirección o referencia');
             if (!chatDraft.phone) missing.push('un teléfono de contacto');
 
-            const summary = `Comuna ${chatDraft.commune}, motivo: ${chatDraft.symptom || 'sin precisar'}.`;
+            const summary = `Comuna ${chatDraft.commune}${chatDraft.address ? `, ${chatDraft.address}` : ''}, motivo: ${chatDraft.symptom || 'sin precisar'}.`;
             if (missing.length > 0) {
                 return `Recibido (${summary}). Para completar la ficha, indícame ${missing.join(' y ')}, o toca "Registrar solicitud de ambulancia" cuando estés listo.`;
             }
             return `Datos completos (${summary}, teléfono ${chatDraft.phone}). Ya puedes tocar "Registrar solicitud de ambulancia" para generar tu código SAMU.`;
         }
 
-        function processIncomingChatText(text, isAudioMessage = false) {
+        async function processIncomingChatText(text, isAudioMessage = false) {
             const clean = String(text || '').trim();
-            if (!clean) return;
+            if (!clean || isAnalyzingChatWithAI) return;
 
             const time = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
             chatHistory.push({
@@ -1000,9 +1107,19 @@
                 time
             });
             renderChatMessages();
-            extractEmergencyDataFromText(clean);
 
-            const reply = buildAssistantReply();
+            // Aplica extracción inmediata base para respuesta visual instantánea
+            applyExtractedEmergencyData(clean, null);
+
+            isAnalyzingChatWithAI = true;
+            const aiData = await interpretEmergencyWithGemini(clean);
+            isAnalyzingChatWithAI = false;
+
+            if (aiData) {
+                applyExtractedEmergencyData(clean, aiData);
+            }
+
+            const reply = buildAssistantReply(aiData);
             addChatMessage('bot', reply, isAudioMessage || voiceEnabled);
         }
 
