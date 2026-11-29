@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAMU Conecta 131 — Emergencias y Gestión Prehospitalaria</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'samu-navy': '#0D233A',
+                        'samu-blue': '#1D63B8',
+                        'samu-red': '#D32F2F',
+                        'samu-red-dark': '#9A1C1C',
+                        'samu-amber': '#D97706',
+                        'samu-green': '#15803D'
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        html, body {
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+            touch-action: pan-y;
+            overflow-x: clip;
+            overflow-y: visible;
+            -webkit-overflow-scrolling: touch;
+            height: auto;
+            min-height: 100%;
+        }
+        #urban-fallback-canvas {
+            touch-action: none;
+        }
+        body.high-contrast {
+            background-color: #000000 !important;
+            color: #fde047 !important;
+        }
+        body.high-contrast .bg-white,
+        body.high-contrast .bg-slate-50,
+        body.high-contrast .bg-slate-100,
+        body.high-contrast .bg-blue-50 {
+            background-color: #09090b !important;
+            color: #fef08a !important;
+            border-color: #facc15 !important;
+        }
+        body.high-contrast button,
+        body.high-contrast input,
+        body.high-contrast select,
+        body.high-contrast textarea {
+            border-width: 2px !important;
+            border-color: #facc15 !important;
+        }
+        .map-container {
+            min-height: 192px;
+            position: relative;
+        }
+        .leaflet-container {
+            z-index: 1 !important;
+        }
+    </style>
+</head>
+<body class="pb-20">
+    <!-- Live screen-reader announcement region -->
+    <div id="a11y-live-region" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+    <!-- Demo Banner -->
+    <div id="demo-banner" class="bg-amber-400 text-slate-950 text-xs font-bold px-3 py-1.5 text-center tracking-wide border-b border-amber-500" role="status">
+        MODO DEMOSTRACIÓN — NO APTO PARA EMERGENCIAS REALES (EN EMERGENCIA REAL LLAME AL 131)
+    </div>
+
+    <!-- Top Navigation & Accessibility Bar -->
+    <header class="bg-samu-navy text-white shadow-md relative sm:sticky sm:top-0 z-30">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-8 h-8 rounded-lg bg-samu-red flex items-center justify-center font-black text-base shadow shrink-0" aria-hidden="true">
+                        <i class="fa-solid fa-truck-medical"></i>
+                    </span>
+                    <div class="truncate">
+                        <h1 class="font-extrabold text-sm sm:text-base leading-tight tracking-tight truncate">SAMU CONECTA 131</h1>
+                        <p class="text-[11px] text-slate-300 leading-tight truncate">Biobío · Emergencias</p>
+                    </div>
+                </div>
+
+                <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700 shrink-0" role="group" aria-label="Cambiar vista del sistema">
+                    <button id="tab-citizen" type="button" onclick="switchView('citizen')"
+                        class="px-2.5 py-1 rounded-md text-xs font-bold bg-samu-blue text-white transition min-h-[32px]">
+                        Ciudadano
+                    </button>
+                    <button id="tab-dispatch" type="button" onclick="switchView('dispatch')"
+                        class="px-2.5 py-1 rounded-md text-xs font-bold text-slate-300 hover:text-white transition min-h-[32px]">
+                        Regulador
+                    </button>
+                </div>
+            </div>
+
+            <!-- Accessibility Controls -->
+            <div class="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2">
+                <button id="btn-toggle-voice" type="button" onclick="readCurrentScreenAloud()" aria-pressed="false"
+                    class="px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white border border-blue-400/40 flex items-center justify-center gap-1.5 min-h-[36px]">
+                    <i class="fa-solid fa-volume-high" aria-hidden="true"></i>
+                    <span id="label-voice-btn">Voz</span>
+                </button>
+
+                <button id="btn-voice-command" type="button" onclick="toggleVoiceCommandInput()" aria-pressed="false"
+                    class="px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-indigo-900 hover:bg-indigo-800 text-white border border-indigo-400/40 flex items-center justify-center gap-1.5 min-h-[36px]">
+                    <i class="fa-solid fa-microphone-lines" aria-hidden="true"></i>
+                    <span id="label-command-btn">Hablar</span>
+                </button>
+
+                <button id="btn-high-contrast" type="button" onclick="toggleHighContrast()" aria-pressed="false"
+                    class="px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-slate-800 hover:bg-slate-700 text-yellow-300 border border-yellow-400/50 flex items-center justify-center gap-1.5 min-h-[36px]">
+                    <i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i>
+                    <span>Contraste</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Active Speech & Voice Command Indicator Bar -->
+        <div id="speech-status-bar" class="hidden bg-indigo-950 text-indigo-100 text-xs px-3 py-2 border-t border-indigo-800 flex items-start justify-between gap-2">
+            <span id="speech-status-text" class="leading-snug"><i class="fa-solid fa-volume-high mr-1.5"></i> Lectura activa...</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="readCurrentScreenAloud()" class="px-2 py-1 rounded bg-indigo-700 hover:bg-indigo-600 text-white font-bold">
+                    Repetir
+                </button>
+                <button type="button" onclick="stopSpeaking()" class="px-2.5 py-1 rounded bg-indigo-800 hover:bg-indigo-700 text-white font-bold">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+
+        <!-- Microphone Permission Prompt & Activation Panel -->
+        <div id="mic-permission-modal" class="hidden bg-slate-900 text-white text-xs px-3 py-3 border-t border-amber-400/50">
+            <div class="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="space-y-1">
+                    <p class="font-extrabold text-amber-300 flex items-center gap-1.5">
+                        <i class="fa-solid fa-microphone"></i>
+                        <span>¿Deseas activar el micrófono para dar instrucciones por voz?</span>
+                    </p>
+                    <p id="mic-permission-detail" class="text-slate-200 leading-snug">
+                        Al tocar <strong>Activar micrófono</strong>, tu navegador te preguntará si permites usar el micrófono. Si el teléfono o el marco lo bloquean, puedes usar también los comandos rápidos o escribir la instrucción aquí mismo.
+                    </p>
+                    <div class="pt-1.5 flex flex-col sm:flex-row gap-2">
+                        <input id="manual-voice-command-input" type="text"
+                            onkeydown="if(event.key==='Enter'){runManualVoiceCommand();}"
+                            placeholder="Escribe o prueba una instrucción (ej: solicitar ambulancia, ubicación, siguiente, leer)"
+                            class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-slate-800 text-white border border-slate-600 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400">
+                        <button type="button" onclick="runManualVoiceCommand()"
+                            class="px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold cursor-pointer shrink-0">
+                            Ejecutar instrucción
+                        </button>
+                    </div>
+                    <div class="pt-1 flex flex-wrap gap-1.5">
+                        <button type="button" onclick="executeVoiceCommand('solicitar ambulancia')"
+                            class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-200 border border-slate-600 font-bold cursor-pointer">
+                            "Solicitar ambulancia"
+                        </button>
+                        <button type="button" onclick="executeVoiceCommand('ubicación')"
+                            class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-200 border border-slate-600 font-bold cursor-pointer">
+                            "Ubicación"
+                        </button>
+                        <button type="button" onclick="executeVoiceCommand('siguiente')"
+                            class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-200 border border-slate-600 font-bold cursor-pointer">
+                            "Siguiente"
+                        </button>
+                        <button type="button" onclick="executeVoiceCommand('leer')"
+                            class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-200 border border-slate-600 font-bold cursor-pointer">
+                            "Leer"
+                        </button>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button" onclick="requestMicrophoneAndListen()"
+                        class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold cursor-pointer">
+                        <i class="fa-solid fa-microphone mr-1"></i> Activar micrófono
+                    </button>
+                    <button type="button" onclick="openStandaloneTab()"
+                        class="px-3 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 text-white font-bold cursor-pointer">
+                        Abrir en pestaña
+                    </button>
+                    <button type="button" onclick="closeMicPermissionModal()"
+                        class="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold cursor-pointer">
+                        Ahora no
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast Notification -->
+    <div id="toast-banner" class="hidden fixed bottom-4 right-4 z-50 max-w-sm bg-samu-navy text-white text-sm font-semibold px-4 py-3 rounded-xl shadow-2xl border border-blue-400/40" role="alert">
+        <span id="toast-message"></span>
+    </div>
+
+    <main class="max-w-6xl w-full mx-auto px-3 sm:px-6 py-5 pb-20">
+        <!-- ================================================================= -->
+        <!-- VIEW 1: CITIZEN PORTAL                                             -->
+        <!-- ================================================================= -->
+        <section id="view-citizen" class="w-full pb-16" aria-label="Portal Ciudadano SAMU Conecta 131">
+            <!-- Landing Card -->
+            <div id="citizen-landing" class="max-w-xl mx-auto bg-white rounded-2xl shadow-lg border border-slate-200 p-5 sm:p-7 space-y-6 mb-10">
+                <div class="text-center space-y-2">
+                    <span class="inline-block px-3 py-1 rounded-full bg-red-50 text-samu-red text-xs font-extrabold uppercase tracking-wider border border-red-200">
+                        Emergencia Prehospitalaria
+                    </span>
+                    <h2 id="citizen-main-heading" tabindex="-1" class="text-2xl sm:text-3xl font-black text-samu-navy">
+                        SAMU CONECTA 131
+                    </h2>
+                    <p class="text-sm sm:text-base text-slate-600">
+                        Solicita asistencia médica de urgencia compartiendo tu ubicación con el Centro Regulador.
+                    </p>
+                </div>
+
+                <!-- Primary CTA -->
+                <button type="button" onclick="startCitizenRequest()"
+                    class="w-full py-5 px-6 rounded-2xl bg-samu-red hover:bg-samu-red-dark active:scale-[0.99] text-white font-black text-xl sm:text-2xl shadow-xl flex items-center justify-center gap-3 transition cursor-pointer min-h-[72px]">
+                    <i class="fa-solid fa-truck-medical text-2xl sm:text-3xl" aria-hidden="true"></i>
+                    <span>SOLICITAR AMBULANCIA</span>
+                </button>
+
+                <!-- Direct Call 131 -->
+                <a href="tel:131" onclick="announceSelection('Llamando al 131')"
+                    class="w-full py-4 px-5 rounded-2xl bg-samu-navy hover:bg-slate-800 text-white font-extrabold text-base sm:text-lg shadow flex items-center justify-center gap-2.5 transition min-h-[58px]">
+                    <i class="fa-solid fa-phone-volume" aria-hidden="true"></i>
+                    <span>LLAMAR AL 131</span>
+                </a>
+
+                <p class="text-xs text-center text-slate-500 leading-relaxed">
+                    Enviar una solicitud en línea no despacha automáticamente un móvil. El Centro Regulador evalúa cada caso. Si hay peligro vital inmediato, llama al <strong>131</strong>.
+                </p>
+
+                <!-- Track Existing Request by Ticket ID -->
+                <div class="pt-4 pb-3 border-t border-slate-200 space-y-2.5">
+                    <label for="lookup-ticket-input" class="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                        Consultar estado de una solicitud
+                    </label>
+                    <div class="flex gap-2">
+                        <input id="lookup-ticket-input" type="text" placeholder="Ej: SAMU-1024"
+                            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold uppercase focus:outline-none focus:ring-2 focus:ring-samu-blue">
+                        <button type="button" onclick="lookupTicketById()"
+                            class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold cursor-pointer min-h-[44px] shrink-0">
+                            Buscar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Multi-Step Request Form -->
+            <div id="citizen-form-container" class="hidden max-w-2xl mx-auto bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden mb-10">
+                <div class="bg-samu-navy text-white px-4 py-3 flex items-center justify-between">
+                    <button type="button" onclick="cancelCitizenForm()" class="text-xs sm:text-sm font-bold text-slate-200 hover:text-white flex items-center gap-1.5 min-h-[36px] px-2">
+                        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                        <span>Cancelar</span>
+                    </button>
+                    <span id="step-indicator" class="text-xs font-extrabold uppercase tracking-wider bg-blue-800 px-3 py-1 rounded-full">
+                        PASO 1 DE 3
+                    </span>
+                </div>
+
+                <!-- STEP 1: LOCATION & CONTACT -->
+                <div id="step-1" class="p-5 sm:p-6 space-y-5">
+                    <h2 id="step-1-heading" tabindex="-1" class="text-xl font-black text-samu-navy flex items-center gap-2">
+                        <i class="fa-solid fa-location-dot text-samu-red" aria-hidden="true"></i>
+                        <span>1. Ubicación y Contacto</span>
+                    </h2>
+
+                    <!-- Where is the emergency -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label="¿Dónde ocurre la emergencia?">
+                        <button id="loc-opt-here" type="button" role="radio" aria-checked="true" onclick="toggleLocOption('here')"
+                            class="p-3 rounded-xl border-2 border-samu-blue bg-blue-50 text-left font-bold text-sm text-samu-navy flex items-center gap-2.5 min-h-[48px]">
+                            <i class="fa-solid fa-circle-dot text-samu-blue" aria-hidden="true"></i>
+                            <span>Ocurre donde estoy</span>
+                        </button>
+                        <button id="loc-opt-other" type="button" role="radio" aria-checked="false" onclick="toggleLocOption('other')"
+                            class="p-3 rounded-xl border-2 border-slate-200 bg-white text-left font-bold text-sm text-slate-700 flex items-center gap-2.5 min-h-[48px]">
+                            <i class="fa-regular fa-circle text-slate-400" aria-hidden="true"></i>
+                            <span>Ocurre en otro lugar</span>
+                        </button>
+                    </div>
+
+                    <!-- GPS Button -->
+                    <div class="space-y-2">
+                        <button type="button" onclick="captureCitizenGPS()"
+                            class="w-full py-3.5 px-4 rounded-xl bg-samu-blue hover:bg-blue-700 text-white font-extrabold text-sm sm:text-base shadow flex items-center justify-center gap-2 cursor-pointer min-h-[50px]">
+                            <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
+                            <span>COMPARTIR MI UBICACIÓN GPS ACTUAL</span>
+                        </button>
+                        <p id="gps-status-msg" class="text-xs font-semibold text-slate-600" role="status">
+                            Ubicación centrada en Concepción. Puedes compartir GPS, elegir comuna o mover el pin.
+                        </p>
+                    </div>
+
+                    <!-- Interactive Map + Google Maps Link -->
+                    <div class="rounded-xl overflow-hidden border border-slate-300" aria-hidden="true">
+                        <div id="citizen-map" class="map-container h-48 w-full bg-slate-200 relative">
+                            <canvas id="urban-fallback-canvas" class="w-full h-full block cursor-crosshair"></canvas>
+                        </div>
+                        <div class="p-2 bg-slate-100 text-[11px] text-slate-600 flex flex-wrap justify-between items-center gap-2">
+                            <span><i class="fa-solid fa-hand-pointer"></i> Toca o arrastra el mapa para mover el punto.</span>
+                            <div class="flex items-center gap-2">
+                                <span id="map-coords-badge" class="font-mono bg-slate-200 px-1.5 py-0.5 rounded">-36.8261, -73.0498</span>
+                                <a id="btn-open-google-maps" href="https://www.google.com/maps?q=-36.8261,-73.0498&z=16" target="_blank" rel="noopener noreferrer"
+                                    class="px-2.5 py-1 bg-samu-blue hover:bg-blue-700 text-white font-bold rounded text-[11px] inline-flex items-center gap-1">
+                                    <i class="fa-solid fa-arrow-up-right-from-square"></i> Google Maps
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Communes (19 communes of Concepción & Arauco) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="field-commune" class="block text-xs font-bold uppercase text-slate-700 mb-1">
+                                Comuna (Concepción / Arauco) *
+                            </label>
+                            <select id="field-commune" onchange="onCommuneChange(this.value)"
+                                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-samu-blue min-h-[44px]">
+                                <optgroup label="Provincia de Concepción">
+                                    <option value="Concepción" selected>Concepción</option>
+                                    <option value="Talcahuano">Talcahuano</option>
+                                    <option value="Hualpén">Hualpén</option>
+                                    <option value="Penco">Penco</option>
+                                    <option value="Tomé">Tomé</option>
+                                    <option value="Florida">Florida</option>
+                                    <option value="Hualqui">Hualqui</option>
+                                    <option value="Chiguayante">Chiguayante</option>
+                                    <option value="San Pedro de la Paz">San Pedro de la Paz</option>
+                                    <option value="Coronel">Coronel</option>
+                                    <option value="Lota">Lota</option>
+                                    <option value="Santa Juana">Santa Juana</option>
+                                </optgroup>
+                                <optgroup label="Provincia de Arauco">
+                                    <option value="Arauco">Arauco</option>
+                                    <option value="Curanilahue">Curanilahue</option>
+                                    <option value="Lebu">Lebu</option>
+                                    <option value="Los Álamos">Los Álamos</option>
+                                    <option value="Cañete">Cañete</option>
+                                    <option value="Contulmo">Contulmo</option>
+                                    <option value="Tirúa">Tirúa</option>
+                                </optgroup>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="field-phone" class="block text-xs font-bold uppercase text-slate-700 mb-1">
+                                Teléfono de contacto *
+                            </label>
+                            <input id="field-phone" type="tel" placeholder="+56 9 8765 4321"
+                                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-samu-blue min-h-[44px]">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="field-address" class="block text-xs font-bold uppercase text-slate-700 mb-1">
+                                Dirección o referencia *
+                            </label>
+                            <div class="flex gap-1.5">
+                                <input id="field-address" type="text" placeholder="Calle, número, cruce o km"
+                                    class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-samu-blue min-h-[44px]">
+                                <button type="button" onclick="fillNearbyAddressFromCoords()" title="Completar dirección cercana al punto"
+                                    class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-bold shrink-0 cursor-pointer">
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="field-name" class="block text-xs font-bold uppercase text-slate-700 mb-1">
+                                Nombre de quien solicita (opcional)
+                            </label>
+                            <input id="field-name" type="text" placeholder="Tu nombre"
+                                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-samu-blue min-h-[44px]">
+                        </div>
+                    </div>
+
+                    <div class="pt-3 pb-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 border-t border-slate-100">
+                        <span class="text-xs text-slate-600 font-medium">Siguiente paso: indicar qué está ocurriendo.</span>
+                        <button type="button" onclick="goToStep(2)"
+                            class="w-full sm:w-auto px-6 py-4 rounded-xl bg-samu-red hover:bg-samu-red-dark text-white font-extrabold text-sm sm:text-base shadow flex items-center justify-center gap-2 cursor-pointer min-h-[52px]">
+                            <span>Ir a ¿Qué ocurre?</span>
+                            <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- STEP 2: SYMPTOMS -->
+                <div id="step-2" class="hidden p-5 sm:p-6 space-y-5">
+                    <h2 id="step-2-heading" tabindex="-1" class="text-xl font-black text-samu-navy flex items-center gap-2">
+                        <i class="fa-solid fa-heart-pulse text-samu-red" aria-hidden="true"></i>
+                        <span>2. ¿Qué está ocurriendo?</span>
+                    </h2>
+
+                    <div id="symptoms-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label="Tipo de emergencia">
+                        <!-- Rendered via JS with icons -->
+                    </div>
+
+                    <div>
+                        <label for="field-notes" class="block text-xs font-bold uppercase text-slate-700 mb-1">
+                            Cuéntanos brevemente qué ocurre (opcional)
+                        </label>
+                        <textarea id="field-notes" rows="3" placeholder="Ej: paciente consciente, falta de aire desde hace 20 minutos..."
+                            class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-samu-blue"></textarea>
+                    </div>
+
+                    <div class="flex flex-col-reverse sm:flex-row justify-between gap-3 pt-2">
+                        <button type="button" onclick="goToStep(1)"
+                            class="px-5 py-3 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-bold text-sm cursor-pointer min-h-[48px]">
+                            Volver
+                        </button>
+                        <button type="button" onclick="goToStep(3)"
+                            class="px-6 py-3 rounded-xl bg-samu-navy hover:bg-slate-800 text-white font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer min-h-[48px]">
+                            <span>Revisar y Enviar</span>
+                            <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- STEP 3: SUMMARY & SUBMIT -->
+                <div id="step-3" class="hidden p-5 sm:p-6 space-y-5">
+                    <h2 id="step-3-heading" tabindex="-1" class="text-xl font-black text-samu-navy flex items-center gap-2">
+                        <i class="fa-solid fa-clipboard-check text-samu-blue" aria-hidden="true"></i>
+                        <span>3. Confirmar Solicitud</span>
+                    </h2>
+
+                    <div id="summary-card" class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2 text-sm">
+                        <!-- Populated dynamically -->
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 font-semibold">
+                        El registro de esta solicitud no significa que una ambulancia haya sido despachada. Si existe peligro inmediato, llama al <strong>131</strong>.
+                    </div>
+
+                    <div class="flex flex-col-reverse sm:flex-row justify-between gap-3 pt-2">
+                        <button type="button" onclick="goToStep(2)"
+                            class="px-5 py-3 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-bold text-sm cursor-pointer min-h-[48px]">
+                            Volver
+                        </button>
+                        <button id="btn-submit-request" type="button" onclick="submitCitizenRequest()"
+                            class="px-6 py-4 rounded-xl bg-samu-red hover:bg-samu-red-dark text-white font-black text-base shadow-lg flex items-center justify-center gap-2 cursor-pointer min-h-[52px]">
+                            <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                            <span>ENVIAR SOLICITUD DE ASISTENCIA</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ticket Confirmation & Tracking Card -->
+            <div id="citizen-confirmation" class="hidden max-w-xl mx-auto bg-white rounded-2xl shadow-lg border border-slate-200 p-5 sm:p-6 space-y-4">
+                <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                    <div>
+                        <p class="text-xs font-extrabold uppercase text-samu-blue">Solicitud Registrada</p>
+                        <h2 id="conf-ticket-id" tabindex="-1" class="text-2xl font-black text-samu-navy">SAMU-0000</h2>
+                    </div>
+                    <span id="conf-status-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900">
+                        Solicitud recibida
+                    </span>
+                </div>
+
+                <div class="space-y-2 text-sm">
+                    <p><strong>Hora de registro:</strong> <span id="conf-time"></span></p>
+                    <p><strong>Comuna y dirección:</strong> <span id="conf-location"></span></p>
+                    <p><strong>Teléfono:</strong> <span id="conf-phone"></span></p>
+                    <p><strong>Motivo informado:</strong> <span id="conf-symptom"></span></p>
+                    <p><strong>Móvil asignado:</strong> <span id="conf-unit">Sin asignar aún</span></p>
+                </div>
+
+                <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-900 font-bold">
+                    El registro de esta solicitud no significa que una ambulancia haya sido despachada. Si existe peligro inmediato, llama al 131.
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    <a href="tel:131" class="py-3.5 px-4 rounded-xl bg-samu-red hover:bg-samu-red-dark text-white font-black text-center flex items-center justify-center gap-2 min-h-[48px]">
+                        <i class="fa-solid fa-phone-volume" aria-hidden="true"></i>
+                        <span>LLAMAR AL 131</span>
+                    </a>
+                    <button type="button" onclick="returnToLanding()"
+                        class="py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-center cursor-pointer min-h-[48px]">
+                        Volver al inicio
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- VIEW 2: DISPATCH & REGULATION CENTER                              -->
+        <!-- ================================================================= -->
+        <section id="view-dispatch" class="hidden space-y-5" aria-label="Plataforma de Gestión SAMU">
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow border border-slate-200">
+                <div>
+                    <h2 id="dispatch-heading" tabindex="-1" class="text-xl font-black text-samu-navy">
+                        Centro Regulador y Tripulaciones
+                    </h2>
+                    <p class="text-xs text-slate-600">Evaluación clínica, despacho de móviles, control de tripulación y auditoría.</p>
+                </div>
+                <button type="button" onclick="simulateIncomingCitizenCall()"
+                    class="px-4 py-2.5 rounded-xl bg-samu-blue hover:bg-blue-700 text-white text-xs font-extrabold flex items-center gap-2 cursor-pointer min-h-[42px]">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    <span>Simular Solicitud Ciudadana</span>
+                </button>
+            </div>
+
+            <!-- Fleet Status Strip -->
+            <div id="fleet-status-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <!-- Populated by JS -->
+            </div>
+
+            <!-- Main Dispatch Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <!-- Requests Queue -->
+                <div class="lg:col-span-2 bg-white rounded-2xl shadow border border-slate-200 p-4 space-y-3">
+                    <h3 class="font-extrabold text-sm uppercase tracking-wider text-samu-navy">
+                        Solicitudes Ciudadanas en Línea (<span id="requests-count">0</span>)
+                    </h3>
+                    <div id="requests-list" class="space-y-3">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Selected Request Evaluation & Audit Log -->
+                <div class="space-y-5">
+                    <div id="regulator-detail-panel" class="bg-white rounded-2xl shadow border border-slate-200 p-4 space-y-3">
+                        <h3 class="font-extrabold text-sm uppercase tracking-wider text-samu-navy">
+                            Evaluación y Despacho
+                        </h3>
+                        <p id="no-selection-msg" class="text-xs text-slate-500">
+                            Selecciona una solicitud para evaluar prioridad, asignar móvil o registrar acciones.
+                        </p>
+                        <div id="active-request-controls" class="hidden space-y-3 text-sm">
+                            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                                <p class="font-black text-samu-navy" id="reg-ticket-id"></p>
+                                <p class="text-xs text-slate-700" id="reg-patient-info"></p>
+                                <p class="text-xs text-slate-600" id="reg-location-info"></p>
+                                <a id="reg-gmaps-link" href="#" target="_blank" rel="noopener noreferrer"
+                                    class="inline-flex items-center gap-1 text-xs font-bold text-samu-blue hover:underline pt-1">
+                                    <i class="fa-solid fa-map-location-dot"></i> Ver ubicación en Google Maps
+                                </a>
+                            </div>
+
+                            <div>
+                                <label for="reg-priority" class="block text-xs font-bold text-slate-700 mb-1">
+                                    Prioridad Clínica
+                                </label>
+                                <select id="reg-priority" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                                    <option value="C1 - Riesgo Vital">C1 - Riesgo Vital</option>
+                                    <option value="C2 - Urgencia">C2 - Urgencia</option>
+                                    <option value="C3 - No Vital">C3 - No Vital</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="reg-unit" class="block text-xs font-bold text-slate-700 mb-1">
+                                    Asignar Ambulancia
+                                </label>
+                                <select id="reg-unit" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                                    <option value="">-- Sin asignar --</option>
+                                    <option value="M-11">Móvil M-11 (Base Central)</option>
+                                    <option value="M-22">Móvil M-22 (Talcahuano / Hualpén)</option>
+                                    <option value="M-31">Móvil M-31 (Coronel / Arauco)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="reg-status" class="block text-xs font-bold text-slate-700 mb-1">
+                                    Estado Operativo
+                                </label>
+                                <select id="reg-status" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                                    <option value="Solicitud recibida">Solicitud recibida</option>
+                                    <option value="En evaluación por el Centro Regulador">En evaluación por el Centro Regulador</option>
+                                    <option value="Pendiente de antecedentes">Pendiente de antecedentes</option>
+                                    <option value="Ambulancia asignada">Ambulancia asignada</option>
+                                    <option value="Ambulancia en desplazamiento">Ambulancia en desplazamiento</option>
+                                    <option value="Atención en desarrollo">Atención en desarrollo</option>
+                                    <option value="Procedimiento finalizado">Procedimiento finalizado</option>
+                                    <option value="Solicitud cerrada sin despacho">Solicitud cerrada sin despacho</option>
+                                </select>
+                            </div>
+
+                            <button type="button" onclick="saveRegulatorDecision()"
+                                class="w-full py-2.5 px-4 rounded-xl bg-samu-green hover:bg-green-800 text-white font-extrabold text-xs cursor-pointer">
+                                Guardar Evaluación y Despacho
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Audit Log -->
+                    <div class="bg-white rounded-2xl shadow border border-slate-200 p-4 space-y-2.5">
+                        <h3 class="font-extrabold text-sm uppercase tracking-wider text-samu-navy">
+                            Historial y Auditoría
+                        </h3>
+                        <ul id="audit-log-list" class="space-y-1.5 text-xs text-slate-700 max-h-60 overflow-y-auto">
+                            <!-- Populated by JS -->
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // =====================================================================
+        // GLOBAL CONSTANTS & STATE
+        // =====================================================================
+        const DEFAULT_LAT = -36.8261;
+        const DEFAULT_LNG = -73.0498;
+
+        const COMMUNE_COORDS = {
+            'Concepción': [-36.8261, -73.0498],
+            'Talcahuano': [-36.7249, -73.1168],
+            'Hualpén': [-36.7878, -73.0953],
+            'Penco': [-36.7417, -72.9964],
+            'Tomé': [-36.6186, -72.9564],
+            'Florida': [-36.8211, -72.6656],
+            'Hualqui': [-36.9756, -72.9386],
+            'Chiguayante': [-36.9258, -73.0258],
+            'San Pedro de la Paz': [-36.8406, -73.1056],
+            'Coronel': [-37.0247, -73.1406],
+            'Lota': [-37.0914, -73.1575],
+            'Santa Juana': [-37.1753, -72.9408],
+            'Arauco': [-37.2469, -73.3189],
+            'Curanilahue': [-37.4758, -73.3458],
+            'Lebu': [-37.6083, -73.6542],
+            'Los Álamos': [-37.6242, -73.4625],
+            'Cañete': [-37.8014, -73.3967],
+            'Contulmo': [-38.0119, -73.2314],
+            'Tirúa': [-38.3422, -73.4903]
+        };
+
+        const SYMPTOM_OPTIONS = [
+            { label: 'Persona inconsciente', icon: 'fa-bed-pulse', color: 'text-red-600 bg-red-100' },
+            { label: 'Dificultad respiratoria', icon: 'fa-lungs', color: 'text-sky-700 bg-sky-100' },
+            { label: 'Dolor intenso en el pecho', icon: 'fa-heart-crack', color: 'text-rose-700 bg-rose-100' },
+            { label: 'Accidente de tránsito', icon: 'fa-car-burst', color: 'text-amber-700 bg-amber-100' },
+            { label: 'Caída o traumatismo', icon: 'fa-person-falling', color: 'text-orange-700 bg-orange-100' },
+            { label: 'Convulsiones', icon: 'fa-bolt', color: 'text-purple-700 bg-purple-100' },
+            { label: 'Sangrado importante', icon: 'fa-droplet', color: 'text-red-800 bg-red-100' },
+            { label: 'Otra emergencia', icon: 'fa-kit-medical', color: 'text-samu-blue bg-blue-100' }
+        ];
+
+        let requestsStore = [];
+        let auditLogs = [];
+        let selectedRequestId = null;
+        let currentTrackedTicketId = null;
+
+        let fleetUnits = [
+            { id: 'M-11', base: 'Base Central Concepción', status: 'Disponible', assignedTicket: null },
+            { id: 'M-22', base: 'Base Talcahuano / Hualpén', status: 'Disponible', assignedTicket: null },
+            { id: 'M-31', base: 'Base Coronel / Arauco', status: 'Disponible', assignedTicket: null }
+        ];
+
+        let citizenStep = 1;
+        let selectedSymptom = '';
+        let locationMode = 'here';
+        let currentCitizenCoords = { lat: DEFAULT_LAT, lng: DEFAULT_LNG, accuracy: null };
+
+        let citizenMap = null;
+        let citizenMarker = null;
+        let usingUrbanFallback = true;
+        let fallbackPinOffset = { dx: 0, dy: 0 };
+        let isDraggingFallbackPin = false;
+
+        let voiceEnabled = false;
+        let highContrastEnabled = false;
+        let voiceRecognition = null;
+        let isListeningVoiceCommands = false;
+
+        // =====================================================================
+        // ACCESSIBILITY & VOICE GUIDE (SCREEN READERS + TTS + VOICE COMMANDS)
+        // =====================================================================
+        function announceLive(text) {
+            const liveRegion = document.getElementById('a11y-live-region');
+            if (liveRegion) {
+                liveRegion.textContent = '';
+                setTimeout(() => {
+                    liveRegion.textContent = text;
+                }, 40);
+            }
+        }
+
+        function updateSpeechBar(text, show) {
+            const bar = document.getElementById('speech-status-bar');
+            const statusText = document.getElementById('speech-status-text');
+            if (!bar || !statusText) return;
+            if (show) {
+                statusText.textContent = text;
+                bar.classList.remove('hidden');
+            } else {
+                bar.classList.add('hidden');
+            }
+        }
+
+        function speakWithSynthesis(text) {
+            if (!text) return;
+            try {
+                if (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
+                    return;
+                }
+                window.speechSynthesis.cancel();
+                window.speechSynthesis.resume();
+
+                const sentences = String(text)
+                    .match(/[^.!?]+[.!?]+|[^.!?]+$/g)
+                    ?.map((s) => s.trim())
+                    .filter(Boolean) || [String(text)];
+
+                sentences.forEach((part) => {
+                    const utter = new SpeechSynthesisUtterance(part);
+                    utter.lang = 'es-CL';
+                    utter.rate = 1.0;
+                    utter.pitch = 1.0;
+
+                    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+                    const spanishVoice = voices.find((v) => /es[-_]/i.test(v.lang));
+                    if (spanishVoice) {
+                        utter.voice = spanishVoice;
+                    }
+
+                    window.speechSynthesis.speak(utter);
+                });
+            } catch (e) {}
+        }
+
+        function stopSpeaking() {
+            try {
+                if (typeof window.speechSynthesis !== 'undefined') {
+                    window.speechSynthesis.cancel();
+                }
+            } catch (e) {}
+            stopVoiceRecognition();
+            voiceEnabled = false;
+            const voiceBtn = document.getElementById('btn-toggle-voice');
+            if (voiceBtn) voiceBtn.setAttribute('aria-pressed', 'false');
+            updateSpeechBar('', false);
+        }
+
+        function stopVoiceRecognition() {
+            isListeningVoiceCommands = false;
+            const cmdBtn = document.getElementById('btn-voice-command');
+            const cmdLabel = document.getElementById('label-command-btn');
+            if (cmdBtn) {
+                cmdBtn.setAttribute('aria-pressed', 'false');
+                cmdBtn.classList.remove('bg-emerald-700');
+                cmdBtn.classList.add('bg-indigo-900');
+            }
+            if (cmdLabel) cmdLabel.textContent = 'Hablar';
+
+            if (voiceRecognition) {
+                try {
+                    voiceRecognition.onend = null;
+                    voiceRecognition.stop();
+                } catch (e) {}
+                voiceRecognition = null;
+            }
+        }
+
+        function executeVoiceCommand(transcript) {
+            const raw = String(transcript || '').trim();
+            const cmd = raw
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '');
+
+            if (!cmd) return;
+            updateSpeechBar(`Escuché: "${raw}"`, true);
+
+            if (cmd.includes('solicitar ambulancia') || cmd.includes('pedir ambulancia') || cmd.includes('ambulancia')) {
+                startCitizenRequest();
+                return;
+            }
+
+            if (cmd.includes('llamar al 131') || cmd.includes('llama al 131') || cmd.includes('131')) {
+                speakText('Marcando al 131.', true);
+                window.location.href = 'tel:131';
+                return;
+            }
+
+            if (cmd.includes('siguiente') || cmd.includes('avanzar') || cmd.includes('que ocurre') || cmd.includes('continuar')) {
+                if (citizenStep === 1) goToStep(2);
+                else if (citizenStep === 2) goToStep(3);
+                return;
+            }
+
+            if (cmd.includes('volver') || cmd.includes('atras') || cmd.includes('regresar')) {
+                if (citizenStep === 3) goToStep(2);
+                else if (citizenStep === 2) goToStep(1);
+                else returnToLanding();
+                return;
+            }
+
+            if (cmd.includes('ubicacion') || cmd.includes('gps') || cmd.includes('donde estoy')) {
+                captureCitizenGPS();
+                return;
+            }
+
+            if (cmd.includes('leer') || cmd.includes('lee pantalla') || cmd.includes('que dice')) {
+                readCurrentScreenAloud();
+                return;
+            }
+
+            if (cmd.includes('enviar') || cmd.includes('confirmar solicitud')) {
+                if (citizenStep === 3) {
+                    submitCitizenRequest();
+                } else {
+                    goToStep(3);
+                }
+                return;
+            }
+
+            if (cmd.includes('regulador') || cmd.includes('despacho')) {
+                switchView('dispatch');
+                return;
+            }
+
+            if (cmd.includes('ciudadano') || cmd.includes('inicio')) {
+                switchView('citizen');
+                return;
+            }
+
+            const matchedCommune = Object.keys(COMMUNE_COORDS).find((c) => {
+                const normC = c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                return cmd.includes(normC);
+            });
+            if (matchedCommune) {
+                const selectEl = document.getElementById('field-commune');
+                if (selectEl) {
+                    selectEl.value = matchedCommune;
+                    onCommuneChange(matchedCommune);
+                }
+                return;
+            }
+
+            const matchedSymptom = SYMPTOM_OPTIONS.find((item) => {
+                const normS = item.label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                return cmd.includes(normS) || normS.split(' ').some((w) => w.length > 4 && cmd.includes(w));
+            });
+            if (matchedSymptom) {
+                selectedSymptom = matchedSymptom.label;
+                if (citizenStep !== 2) goToStep(2);
+                else renderSymptomOptions();
+                announceSelection('Motivo seleccionado por voz: ' + matchedSymptom.label);
+                return;
+            }
+
+            const addrInput = document.getElementById('field-address');
+            const notesInput = document.getElementById('field-notes');
+            if (citizenStep === 1 && addrInput && (cmd.includes('direccion') || cmd.includes('calle'))) {
+                addrInput.value = raw.replace(/^(direccion|calle)\s*/i, '').trim() || raw;
+                speakText('Dirección actualizada.', true);
+                return;
+            }
+            if (citizenStep === 2 && notesInput && (cmd.includes('nota') || cmd.includes('observacion') || cmd.includes('paciente'))) {
+                notesInput.value = raw;
+                speakText('Observación registrada.', true);
+                return;
+            }
+
+            showToast(`No reconocí el comando: "${raw}"`);
+        }
+
+        function startVoiceRecognition() {
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const cmdBtn = document.getElementById('btn-voice-command');
+            const cmdLabel = document.getElementById('label-command-btn');
+
+            if (!SpeechRec) {
+                isListeningVoiceCommands = false;
+                if (cmdBtn) cmdBtn.setAttribute('aria-pressed', 'false');
+                showToast('Tu navegador no admite instrucciones por micrófono.');
+                updateSpeechBar('Micrófono no compatible en este navegador.', true);
+                return;
+            }
+
+            stopVoiceRecognition();
+            try {
+                const rec = new SpeechRec();
+                rec.lang = 'es-CL';
+                rec.continuous = true;
+                rec.interimResults = false;
+
+                rec.onstart = () => {
+                    isListeningVoiceCommands = true;
+                    closeMicPermissionModal();
+                    if (cmdBtn) {
+                        cmdBtn.setAttribute('aria-pressed', 'true');
+                        cmdBtn.classList.remove('bg-indigo-900');
+                        cmdBtn.classList.add('bg-emerald-700');
+                    }
+                    if (cmdLabel) cmdLabel.textContent = 'Escuchando';
+                    updateSpeechBar('Micrófono activo: di una instrucción (ej. "solicitar ambulancia", "ubicación", "siguiente", "leer").', true);
+                };
+
+                rec.onresult = (event) => {
+                    const lastIdx = event.results.length - 1;
+                    if (lastIdx >= 0 && event.results[lastIdx][0]) {
+                        executeVoiceCommand(event.results[lastIdx][0].transcript);
+                    }
+                };
+
+                rec.onerror = (event) => {
+                    if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                        stopVoiceRecognition();
+                        showToast('Permiso de micrófono denegado o bloqueado.');
+                        openMicPermissionModal('El permiso del micrófono está bloqueado o denegado. Revisa el ícono de candado/ajustes en tu navegador o abre esta página en una pestaña nueva.');
+                    }
+                };
+
+                rec.onend = () => {
+                    if (isListeningVoiceCommands) {
+                        try { rec.start(); } catch (e) {}
+                    }
+                };
+
+                voiceRecognition = rec;
+                isListeningVoiceCommands = true;
+                rec.start();
+            } catch (e) {
+                stopVoiceRecognition();
+                showToast('No se pudo activar el micrófono.');
+                openMicPermissionModal('No se pudo iniciar el micrófono directamente. Toca "Activar micrófono" para solicitar permiso o "Abrir en pestaña".');
+            }
+        }
+
+        function openMicPermissionModal(customMessage) {
+            const modal = document.getElementById('mic-permission-modal');
+            const detail = document.getElementById('mic-permission-detail');
+            if (detail && customMessage) {
+                detail.textContent = customMessage;
+            }
+            if (modal) {
+                modal.classList.remove('hidden');
+            }
+        }
+
+        function closeMicPermissionModal() {
+            const modal = document.getElementById('mic-permission-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+            }
+        }
+
+        function openStandaloneTab() {
+            try {
+                window.open(window.location.href, '_blank', 'noopener,noreferrer');
+            } catch (e) {
+                showToast('Copia la URL desde la barra del navegador para abrirla en una pestaña nueva.');
+            }
+        }
+
+        function activateCommandModeFallback(statusMessage) {
+            isListeningVoiceCommands = true;
+            const cmdBtn = document.getElementById('btn-voice-command');
+            const cmdLabel = document.getElementById('label-command-btn');
+            if (cmdBtn) {
+                cmdBtn.setAttribute('aria-pressed', 'true');
+                cmdBtn.classList.remove('bg-indigo-900');
+                cmdBtn.classList.add('bg-emerald-700');
+            }
+            if (cmdLabel) cmdLabel.textContent = 'Voz activa';
+            openMicPermissionModal(statusMessage);
+            updateSpeechBar(statusMessage, true);
+        }
+
+        function runManualVoiceCommand() {
+            const input = document.getElementById('manual-voice-command-input');
+            const val = (input?.value || '').trim();
+            if (!val) {
+                showToast('Escribe o elige una instrucción para ejecutar.');
+                return;
+            }
+            executeVoiceCommand(val);
+            if (input) input.value = '';
+        }
+
+        async function requestMicrophoneAndListen() {
+            const detail = document.getElementById('mic-permission-detail');
+            try {
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    stream.getTracks().forEach((track) => track.stop());
+                }
+                startVoiceRecognition();
+            } catch (err) {
+                const msg = 'El navegador o marco bloqueó el hardware del micrófono, pero el modo de instrucciones queda ACTIVADO: usa el campo o los botones rápidos aquí abajo o toca "Abrir en pestaña".';
+                if (detail) detail.textContent = msg;
+                activateCommandModeFallback(msg);
+                showToast('Modo de instrucciones activado');
+            }
+        }
+
+        function toggleVoiceCommandInput() {
+            if (isListeningVoiceCommands) {
+                stopVoiceRecognition();
+                closeMicPermissionModal();
+                showToast('Instrucciones por voz desactivadas');
+                updateSpeechBar('Micrófono desactivado.', false);
+                return;
+            }
+            activateCommandModeFallback('Modo de instrucciones por voz ACTIVADO. Toca "Activar micrófono" para pedir permiso al navegador o usa los botones/campo de instrucción.');
+            requestMicrophoneAndListen();
+        }
+
+        function speakText(text, force = false) {
+            if (!text) return;
+            announceLive(text);
+
+            if (!voiceEnabled && !force) return;
+
+            updateSpeechBar(text, true);
+            speakWithSynthesis(text);
+        }
+
+        function getVisibleScreenText() {
+            const citizenView = document.getElementById('view-citizen');
+            const dispatchView = document.getElementById('view-dispatch');
+
+            if (dispatchView && !dispatchView.classList.contains('hidden')) {
+                return `Centro Regulador. Hay ${requestsStore.length} solicitudes registradas.`;
+            }
+
+            if (citizenView && !citizenView.classList.contains('hidden')) {
+                const conf = document.getElementById('citizen-confirmation');
+                if (conf && !conf.classList.contains('hidden')) {
+                    const id = document.getElementById('conf-ticket-id')?.textContent || '';
+                    const status = document.getElementById('conf-status-badge')?.textContent || '';
+                    const loc = document.getElementById('conf-location')?.textContent || '';
+                    return `Comprobante de solicitud ${id}. Estado actual: ${status}. Ubicación: ${loc}.`;
+                }
+
+                const form = document.getElementById('citizen-form-container');
+                if (form && !form.classList.contains('hidden')) {
+                    if (citizenStep === 1) {
+                        const commune = document.getElementById('field-commune')?.value || 'Concepción';
+                        const addr = document.getElementById('field-address')?.value || 'no ingresada';
+                        return `Paso 1 de 3: Ubicación y contacto. Comuna seleccionada: ${commune}. Dirección: ${addr}.`;
+                    }
+                    if (citizenStep === 2) {
+                        return `Paso 2 de 3: ¿Qué está ocurriendo? Motivo seleccionado: ${selectedSymptom || 'ninguno aún'}.`;
+                    }
+                    if (citizenStep === 3) {
+                        const commune = document.getElementById('field-commune')?.value || 'Concepción';
+                        return `Paso 3 de 3: Confirmar solicitud en ${commune}, motivo ${selectedSymptom || 'no indicado'}.`;
+                    }
+                }
+
+                return 'SAMU Conecta 131. Pantalla principal. Solicitar asistencia médica de urgencia. Botón principal: Solicitar Ambulancia. Alternativa: Llamar al 131. También puedes consultar el estado de una solicitud.';
+            }
+
+            return 'SAMU Conecta 131.';
+        }
+
+        function readCurrentScreenAloud() {
+            voiceEnabled = true;
+            const voiceBtn = document.getElementById('btn-toggle-voice');
+            if (voiceBtn) voiceBtn.setAttribute('aria-pressed', 'true');
+            const text = getVisibleScreenText();
+            updateSpeechBar(text, true);
+            announceLive(text);
+            showToast('Leyendo pantalla...');
+            speakWithSynthesis(text);
+        }
+
+        function toggleHighContrast() {
+            highContrastEnabled = !highContrastEnabled;
+            document.body.classList.toggle('high-contrast', highContrastEnabled);
+            const btn = document.getElementById('btn-high-contrast');
+            if (btn) btn.setAttribute('aria-pressed', String(highContrastEnabled));
+            speakText(highContrastEnabled ? 'Modo alto contraste activado' : 'Modo alto contraste desactivado', true);
+        }
+
+        function announceSelection(message) {
+            announceLive(message);
+            if (voiceEnabled) {
+                speakText(message, false);
+            }
+        }
+
+        function attachScreenReaderTouchListeners() {
+            document.addEventListener('click', (e) => {
+                if (!voiceEnabled) return;
+                const target = e.target.closest('button, a, select, input, textarea, [role="radio"]');
+                if (!target) return;
+                if (target.id === 'btn-toggle-voice' || target.id === 'btn-read-screen') return;
+
+                const label =
+                    target.getAttribute('aria-label') ||
+                    target.innerText ||
+                    target.placeholder ||
+                    target.name ||
+                    'Elemento';
+                const clean = String(label).replace(/\s+/g, ' ').trim();
+                if (clean) {
+                    announceLive(clean);
+                }
+            }, true);
+        }
+
+        // =====================================================================
+        // UI HELPERS & NAVIGATION
+        // =====================================================================
+        function showToast(msg) {
+            const banner = document.getElementById('toast-banner');
+            const textEl = document.getElementById('toast-message');
+            if (!banner || !textEl) return;
+            textEl.textContent = msg;
+            banner.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 3400);
+        }
+
+        function switchView(viewName) {
+            const citizenView = document.getElementById('view-citizen');
+            const dispatchView = document.getElementById('view-dispatch');
+            const tabCitizen = document.getElementById('tab-citizen');
+            const tabDispatch = document.getElementById('tab-dispatch');
+
+            if (viewName === 'dispatch') {
+                citizenView.classList.add('hidden');
+                dispatchView.classList.remove('hidden');
+                tabDispatch.className = 'px-3 py-1.5 rounded-md text-xs font-bold bg-samu-blue text-white transition min-h-[34px]';
+                tabCitizen.className = 'px-3 py-1.5 rounded-md text-xs font-bold text-slate-300 hover:text-white transition min-h-[34px]';
+                renderDispatchBoard();
+                document.getElementById('dispatch-heading')?.focus();
+                speakText('Vista de Centro Regulador abierta.');
+            } else {
+                dispatchView.classList.add('hidden');
+                citizenView.classList.remove('hidden');
+                tabCitizen.className = 'px-3 py-1.5 rounded-md text-xs font-bold bg-samu-blue text-white transition min-h-[34px]';
+                tabDispatch.className = 'px-3 py-1.5 rounded-md text-xs font-bold text-slate-300 hover:text-white transition min-h-[34px]';
+                document.getElementById('citizen-main-heading')?.focus();
+            }
+        }
+
+        function startCitizenRequest() {
+            document.getElementById('citizen-landing').classList.add('hidden');
+            document.getElementById('citizen-confirmation').classList.add('hidden');
+            document.getElementById('citizen-form-container').classList.remove('hidden');
+            goToStep(1);
+            setTimeout(() => {
+                initCitizenMap();
+            }, 120);
+            speakText('Iniciando solicitud de ambulancia. Paso 1: ubicación y contacto.');
+        }
+
+        function cancelCitizenForm() {
+            document.getElementById('citizen-form-container').classList.add('hidden');
+            document.getElementById('citizen-landing').classList.remove('hidden');
+            document.getElementById('citizen-main-heading')?.focus();
+            speakText('Solicitud cancelada. Volviendo al inicio.');
+        }
+
+        function returnToLanding() {
+            currentTrackedTicketId = null;
+            document.getElementById('citizen-confirmation').classList.add('hidden');
+            document.getElementById('citizen-form-container').classList.add('hidden');
+            document.getElementById('citizen-landing').classList.remove('hidden');
+            document.getElementById('citizen-main-heading')?.focus();
+        }
+
+        function goToStep(stepNum) {
+            if (stepNum === 2) {
+                const commune = String(document.getElementById('field-commune')?.value || '').trim();
+                const phone = String(document.getElementById('field-phone')?.value || '').trim();
+                const address = String(document.getElementById('field-address')?.value || '').trim();
+
+                const missing = [];
+                if (!commune) missing.push('la comuna');
+                if (!phone) missing.push('el teléfono de contacto');
+                if (!address) missing.push('la dirección o referencia');
+
+                if (missing.length > 0) {
+                    const msg = `Completa ${missing.join(' y ')} para avanzar.`;
+                    showToast(msg);
+                    speakText(msg);
+                    return;
+                }
+            }
+
+            if (stepNum === 3) {
+                if (!selectedSymptom) {
+                    showToast('Selecciona qué está ocurriendo.');
+                    speakText('Por favor selecciona una alternativa de emergencia.');
+                    return;
+                }
+                renderSummary();
+            }
+
+            citizenStep = stepNum;
+            document.getElementById('step-indicator').textContent = `PASO ${stepNum} DE 3`;
+
+            ['step-1', 'step-2', 'step-3'].forEach((id, idx) => {
+                const el = document.getElementById(id);
+                if (el) el.classList.toggle('hidden', idx + 1 !== stepNum);
+            });
+
+            if (stepNum === 1) {
+                setTimeout(() => initCitizenMap(), 100);
+                document.getElementById('step-1-heading')?.focus();
+                speakText('Paso 1 de 3: Ubicación y contacto.');
+            } else if (stepNum === 2) {
+                renderSymptomOptions();
+                document.getElementById('step-2-heading')?.focus();
+                speakText('Paso 2 de 3: Selecciona qué está ocurriendo.');
+            } else if (stepNum === 3) {
+                document.getElementById('step-3-heading')?.focus();
+                speakText('Paso 3 de 3: Revisa y envía tu solicitud.');
+            }
+        }
+
+        function toggleLocOption(mode) {
+            locationMode = mode;
+            const btnHere = document.getElementById('loc-opt-here');
+            const btnOther = document.getElementById('loc-opt-other');
+            if (!btnHere || !btnOther) return;
+
+            if (mode === 'here') {
+                btnHere.setAttribute('aria-checked', 'true');
+                btnOther.setAttribute('aria-checked', 'false');
+                btnHere.className = 'p-3 rounded-xl border-2 border-samu-blue bg-blue-50 text-left font-bold text-sm text-samu-navy flex items-center gap-2.5 min-h-[48px]';
+                btnOther.className = 'p-3 rounded-xl border-2 border-slate-200 bg-white text-left font-bold text-sm text-slate-700 flex items-center gap-2.5 min-h-[48px]';
+                announceSelection('Emergencia ocurre donde estoy');
+            } else {
+                btnOther.setAttribute('aria-checked', 'true');
+                btnHere.setAttribute('aria-checked', 'false');
+                btnOther.className = 'p-3 rounded-xl border-2 border-samu-blue bg-blue-50 text-left font-bold text-sm text-samu-navy flex items-center gap-2.5 min-h-[48px]';
+                btnHere.className = 'p-3 rounded-xl border-2 border-slate-200 bg-white text-left font-bold text-sm text-slate-700 flex items-center gap-2.5 min-h-[48px]';
+                announceSelection('Emergencia ocurre en otro lugar');
+            }
+        }
+
+        // =====================================================================
+        // MAP, GEOLOCATION & 19 COMMUNES
+        // =====================================================================
+        function updateGoogleMapsLink() {
+            const linkEl = document.getElementById('btn-open-google-maps');
+            if (linkEl) {
+                linkEl.href = `https://www.google.com/maps?q=${currentCitizenCoords.lat.toFixed(6)},${currentCitizenCoords.lng.toFixed(6)}&z=16`;
+            }
+        }
+
+        function updateCoordsFromCanvasPoint(clientX, clientY) {
+            const canvas = document.getElementById('urban-fallback-canvas');
+            const communeName = document.getElementById('field-commune')?.value || 'Concepción';
+            const baseCoords = COMMUNE_COORDS[communeName] || [DEFAULT_LAT, DEFAULT_LNG];
+            if (!canvas) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const clampedX = Math.max(0, Math.min(rect.width, clientX - rect.left));
+            const clampedY = Math.max(0, Math.min(rect.height, clientY - rect.top));
+
+            const normX = (clampedX / Math.max(rect.width, 1)) - 0.5;
+            const normY = (clampedY / Math.max(rect.height, 1)) - 0.5;
+
+            fallbackPinOffset = {
+                dx: clampedX - rect.width / 2,
+                dy: clampedY - rect.height / 2
+            };
+
+            currentCitizenCoords = {
+                lat: Number((baseCoords[0] - normY * 0.025).toFixed(6)),
+                lng: Number((baseCoords[1] + normX * 0.03).toFixed(6)),
+                accuracy: 15
+            };
+
+            updateGoogleMapsLink();
+            const badge = document.getElementById('map-coords-badge');
+            if (badge) badge.textContent = `${currentCitizenCoords.lat.toFixed(4)}, ${currentCitizenCoords.lng.toFixed(4)}`;
+            drawUrbanFallbackMap(communeName);
+        }
+
+        function bindFallbackCanvasInteractions() {
+            const canvas = document.getElementById('urban-fallback-canvas');
+            if (!canvas || canvas.dataset.bound === 'true') return;
+            canvas.dataset.bound = 'true';
+
+            canvas.addEventListener('pointerdown', (e) => {
+                isDraggingFallbackPin = true;
+                updateCoordsFromCanvasPoint(e.clientX, e.clientY);
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!isDraggingFallbackPin) return;
+                updateCoordsFromCanvasPoint(e.clientX, e.clientY);
+            });
+
+            window.addEventListener('pointerup', () => {
+                if (isDraggingFallbackPin) {
+                    isDraggingFallbackPin = false;
+                    speakText('Ubicación actualizada en el mapa.');
+                }
+            });
+        }
+
+        function drawUrbanFallbackMap(communeLabel = 'Concepción') {
+            const canvas = document.getElementById('urban-fallback-canvas');
+            if (!canvas) return;
+            canvas.style.display = 'block';
+            bindFallbackCanvasInteractions();
+
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = Math.max(rect.width || 320, 280);
+            canvas.height = Math.max(rect.height || 192, 180);
+
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#f8fafc';
+            for (let x = 16; x < canvas.width - 16; x += 44) {
+                for (let y = 16; y < canvas.height - 16; y += 38) {
+                    ctx.fillRect(x, y, 30, 24);
+                }
+            }
+
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height * 0.5);
+            ctx.lineTo(canvas.width, canvas.height * 0.5);
+            ctx.moveTo(canvas.width * 0.5, 0);
+            ctx.lineTo(canvas.width * 0.5, canvas.height);
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(13, 35, 58, 0.88)';
+            ctx.fillRect(8, 8, Math.min(canvas.width - 16, 270), 22);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 11px system-ui, sans-serif';
+            ctx.fillText(`Mapa ${communeLabel}: ${currentCitizenCoords.lat.toFixed(4)}, ${currentCitizenCoords.lng.toFixed(4)}`, 14, 23);
+
+            const cx = Math.max(12, Math.min(canvas.width - 12, canvas.width / 2 + fallbackPinOffset.dx));
+            const cy = Math.max(12, Math.min(canvas.height - 12, canvas.height / 2 + fallbackPinOffset.dy));
+
+            ctx.fillStyle = 'rgba(211, 47, 47, 0.25)';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#D32F2F';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+        }
+
+        function onCommuneChange(communeName) {
+            announceSelection('Comuna seleccionada: ' + communeName);
+            fallbackPinOffset = { dx: 0, dy: 0 };
+            if (COMMUNE_COORDS[communeName]) {
+                const [lat, lng] = COMMUNE_COORDS[communeName];
+                currentCitizenCoords = { lat, lng, accuracy: null };
+                updateGoogleMapsLink();
+                if (citizenMap && citizenMarker && !usingUrbanFallback) {
+                    citizenMap.setView([lat, lng], 14);
+                    citizenMarker.setLatLng([lat, lng]);
+                }
+                drawUrbanFallbackMap(communeName);
+                const badge = document.getElementById('map-coords-badge');
+                if (badge) badge.textContent = `Centro ${communeName}`;
+            }
+        }
+
+        function initCitizenMap() {
+            const mapEl = document.getElementById('citizen-map');
+            const selectedCommune = document.getElementById('field-commune')?.value || 'Concepción';
+            updateGoogleMapsLink();
+
+            if (!mapEl || typeof L === 'undefined') {
+                usingUrbanFallback = true;
+                drawUrbanFallbackMap(selectedCommune);
+                return;
+            }
+
+            try {
+                if (!citizenMap) {
+                    citizenMap = L.map('citizen-map', { zoomControl: false, attributionControl: false })
+                        .setView([currentCitizenCoords.lat, currentCitizenCoords.lng], 14);
+
+                    const tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png');
+
+                    tileLayer.on('tileerror', () => {
+                        usingUrbanFallback = true;
+                        drawUrbanFallbackMap(document.getElementById('field-commune')?.value || 'Concepción');
+                    });
+
+                    tileLayer.on('tileload', () => {
+                        usingUrbanFallback = false;
+                        const canvasEl = document.getElementById('urban-fallback-canvas');
+                        if (canvasEl) canvasEl.style.display = 'none';
+                    });
+
+                    tileLayer.addTo(citizenMap);
+
+                    const redPin = L.divIcon({
+                        className: 'citizen-pin-icon',
+                        html: `<div style="background-color:#D32F2F; width:18px; height:18px; border-radius:50%; border:3px solid #ffffff; box-shadow:0 0 10px rgba(0,0,0,0.45);"></div>`
+                    });
+
+                    citizenMarker = L.marker([currentCitizenCoords.lat, currentCitizenCoords.lng], {
+                        draggable: true,
+                        icon: redPin
+                    }).addTo(citizenMap);
+
+                    citizenMarker.on('dragend', function (e) {
+                        const pos = e.target.getLatLng();
+                        currentCitizenCoords = { lat: pos.lat, lng: pos.lng, accuracy: 10 };
+                        updateGoogleMapsLink();
+                        const badge = document.getElementById('map-coords-badge');
+                        if (badge) badge.textContent = `${pos.lat.toFixed(4)}, ${pos.lng.toFixed(4)}`;
+                        speakText('Marcador movido a una nueva posición en el mapa.');
+                    });
+                } else {
+                    citizenMap.setView([currentCitizenCoords.lat, currentCitizenCoords.lng], 14);
+                    if (citizenMarker) {
+                        citizenMarker.setLatLng([currentCitizenCoords.lat, currentCitizenCoords.lng]);
+                    }
+                }
+
+                setTimeout(() => {
+                    if (citizenMap) citizenMap.invalidateSize();
+                    const tileImgs = mapEl.querySelectorAll('.leaflet-tile-loaded');
+                    if (tileImgs.length === 0) {
+                        usingUrbanFallback = true;
+                        drawUrbanFallbackMap(document.getElementById('field-commune')?.value || 'Concepción');
+                    }
+                }, 350);
+            } catch (err) {
+                usingUrbanFallback = true;
+                drawUrbanFallbackMap(selectedCommune);
+            }
+        }
+
+        function applyLocationCoords(lat, lng, accuracy, sourceLabel) {
+            currentCitizenCoords = {
+                lat: Number(lat.toFixed(6)),
+                lng: Number(lng.toFixed(6)),
+                accuracy: accuracy || 20
+            };
+            fallbackPinOffset = { dx: 0, dy: 0 };
+            updateGoogleMapsLink();
+
+            const badge = document.getElementById('map-coords-badge');
+            if (badge) badge.textContent = `${currentCitizenCoords.lat.toFixed(4)}, ${currentCitizenCoords.lng.toFixed(4)}`;
+
+            const statusEl = document.getElementById('gps-status-msg');
+            if (statusEl) {
+                statusEl.textContent = `Ubicación obtenida (${sourceLabel}) · Precisión ~${currentCitizenCoords.accuracy}m.`;
+            }
+
+            if (citizenMap && citizenMarker && !usingUrbanFallback) {
+                citizenMap.setView([currentCitizenCoords.lat, currentCitizenCoords.lng], 15);
+                citizenMarker.setLatLng([currentCitizenCoords.lat, currentCitizenCoords.lng]);
+            }
+            const communeName = document.getElementById('field-commune')?.value || 'Concepción';
+            drawUrbanFallbackMap(communeName);
+            speakText(`Ubicación obtenida mediante ${sourceLabel}.`);
+        }
+
+        async function fillNearbyAddressFromCoords() {
+            const addrInput = document.getElementById('field-address');
+            if (!addrInput) return;
+            try {
+                const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${currentCitizenCoords.lat}&lon=${currentCitizenCoords.lng}&zoom=18&addressdetails=1`;
+                const res = await fetch(url, { headers: { 'Accept-Language': 'es' } });
+                if (!res.ok) return;
+                const data = await res.json();
+                const addr = data?.address || {};
+                const road = addr.road || addr.pedestrian || addr.footway || addr.neighbourhood || addr.suburb || '';
+                const houseNumber = addr.house_number || '';
+                const reference = [road, houseNumber].filter(Boolean).join(' ').trim();
+
+                if (reference) {
+                    addrInput.value = `Cerca de ${reference}`;
+                }
+
+                const detectedCity = addr.city || addr.town || addr.village || addr.municipality || '';
+                const communeSelect = document.getElementById('field-commune');
+                if (detectedCity && communeSelect) {
+                    const matchOpt = Array.from(communeSelect.options).find(
+                        (opt) => opt.value.toLowerCase() === detectedCity.toLowerCase()
+                    );
+                    if (matchOpt) {
+                        communeSelect.value = matchOpt.value;
+                    }
+                }
+            } catch (e) {}
+        }
+
+        async function fallbackNetworkLocation() {
+            try {
+                const res = await fetch('https://ipwho.is/');
+                const data = await res.json();
+                if (data && data.success && typeof data.latitude === 'number' && typeof data.longitude === 'number') {
+                    applyLocationCoords(data.latitude, data.longitude, 1500, 'ubicación de red');
+                    return true;
+                }
+            } catch (e) {}
+
+            const communeName = document.getElementById('field-commune')?.value || 'Concepción';
+            const [lat, lng] = COMMUNE_COORDS[communeName] || [DEFAULT_LAT, DEFAULT_LNG];
+            applyLocationCoords(lat, lng, 500, `referencia de ${communeName}`);
+            return false;
+        }
+
+        function captureCitizenGPS() {
+            const statusEl = document.getElementById('gps-status-msg');
+            if (statusEl) statusEl.textContent = 'Buscando ubicación GPS...';
+            speakText('Solicitando ubicación GPS.');
+
+            if (!navigator.geolocation) {
+                fallbackNetworkLocation();
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    applyLocationCoords(pos.coords.latitude, pos.coords.longitude, Math.round(pos.coords.accuracy || 15), 'GPS');
+                },
+                () => {
+                    fallbackNetworkLocation();
+                },
+                { enableHighAccuracy: true, timeout: 7000, maximumAge: 0 }
+            );
+        }
+
+        // =====================================================================
+        // SYMPTOMS, SUMMARY & SUBMISSION
+        // =====================================================================
+        function renderSymptomOptions() {
+            const grid = document.getElementById('symptoms-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            SYMPTOM_OPTIONS.forEach((item) => {
+                const symptom = item.label;
+                const isSelected = selectedSymptom === symptom;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.setAttribute('role', 'radio');
+                btn.setAttribute('aria-checked', String(isSelected));
+                btn.className = isSelected
+                    ? 'p-3.5 rounded-xl border-2 border-samu-red bg-red-50 text-left font-extrabold text-sm text-samu-red-dark min-h-[56px] cursor-pointer flex items-center gap-3'
+                    : 'p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 text-left font-bold text-sm text-slate-800 min-h-[56px] cursor-pointer flex items-center gap-3';
+
+                btn.innerHTML = `
+                    <span class="w-9 h-9 rounded-lg ${item.color} flex items-center justify-center shrink-0 text-base" aria-hidden="true">
+                        <i class="fa-solid ${item.icon}"></i>
+                    </span>
+                    <span class="leading-snug">${escapeHtml(symptom)}</span>
+                `;
+
+                btn.onclick = () => {
+                    selectedSymptom = symptom;
+                    renderSymptomOptions();
+                    announceSelection('Motivo seleccionado: ' + symptom);
+                };
+                grid.appendChild(btn);
+            });
+        }
+
+        function renderSummary() {
+            const commune = document.getElementById('field-commune')?.value || 'Concepción';
+            const address = document.getElementById('field-address')?.value || '';
+            const phone = document.getElementById('field-phone')?.value || '';
+            const name = document.getElementById('field-name')?.value || 'No informado';
+            const notes = document.getElementById('field-notes')?.value || 'Sin observaciones adicionales';
+
+            const summaryEl = document.getElementById('summary-card');
+            if (!summaryEl) return;
+
+            summaryEl.innerHTML = `
+                <p><strong>Comuna:</strong> ${escapeHtml(commune)}</p>
+                <p><strong>Dirección / Referencia:</strong> ${escapeHtml(address)}</p>
+                <p><strong>Teléfono:</strong> ${escapeHtml(phone)}</p>
+                <p><strong>Solicitante:</strong> ${escapeHtml(name)}</p>
+                <p><strong>Emergencia:</strong> ${escapeHtml(selectedSymptom)}</p>
+                <p><strong>Observaciones:</strong> ${escapeHtml(notes)}</p>
+                <p><strong>Coordenadas:</strong> ${currentCitizenCoords.lat.toFixed(5)}, ${currentCitizenCoords.lng.toFixed(5)}</p>
+            `;
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function addAuditLog(entry) {
+            const time = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            auditLogs.unshift(`[${time}] ${entry}`);
+            renderAuditLog();
+        }
+
+        function renderAuditLog() {
+            const list = document.getElementById('audit-log-list');
+            if (!list) return;
+            if (auditLogs.length === 0) {
+                list.innerHTML = '<li class="text-slate-400">Sin registros aún.</li>';
+                return;
+            }
+            list.innerHTML = auditLogs.map((item) => `<li class="p-2 rounded-lg bg-slate-50 border border-slate-100">${escapeHtml(item)}</li>`).join('');
+        }
+
+        function submitCitizenRequest() {
+            const id = 'SAMU-' + Math.floor(1000 + Math.random() * 9000);
+            const nowStr = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+            const commune = document.getElementById('field-commune')?.value || 'Concepción';
+            const address = document.getElementById('field-address')?.value || '';
+            const phone = document.getElementById('field-phone')?.value || '';
+            const name = document.getElementById('field-name')?.value || 'Solicitante';
+            const notes = document.getElementById('field-notes')?.value || '';
+
+            const newReq = {
+                id,
+                source: 'Portal Ciudadano',
+                time: nowStr,
+                commune,
+                address,
+                phone,
+                name,
+                symptom: selectedSymptom || 'Otra emergencia',
+                notes,
+                lat: currentCitizenCoords.lat,
+                lng: currentCitizenCoords.lng,
+                priority: 'Pendiente de evaluación',
+                unit: '',
+                status: 'Solicitud recibida'
+            };
+
+            requestsStore.unshift(newReq);
+            addAuditLog(`Nueva solicitud ${id} recibida en ${commune} (${newReq.symptom}).`);
+            showConfirmationCard(newReq);
+            showToast(`Solicitud ${id} enviada al Centro Regulador`);
+            speakText(`Solicitud ${id} registrada. Queda pendiente de evaluación por el Centro Regulador.`, true);
+        }
+
+        function showConfirmationCard(req) {
+            currentTrackedTicketId = req.id;
+            document.getElementById('citizen-form-container').classList.add('hidden');
+            document.getElementById('citizen-landing').classList.add('hidden');
+            const conf = document.getElementById('citizen-confirmation');
+            conf.classList.remove('hidden');
+
+            document.getElementById('conf-ticket-id').textContent = req.id;
+            document.getElementById('conf-status-badge').textContent = req.status;
+            document.getElementById('conf-time').textContent = req.time;
+            document.getElementById('conf-location').textContent = `${req.commune} — ${req.address}`;
+            document.getElementById('conf-phone').textContent = req.phone;
+            document.getElementById('conf-symptom').textContent = req.symptom;
+            document.getElementById('conf-unit').textContent = req.unit ? `Móvil ${req.unit}` : 'Sin asignar aún';
+            document.getElementById('conf-ticket-id')?.focus();
+        }
+
+        function lookupTicketById() {
+            const input = document.getElementById('lookup-ticket-input');
+            const query = (input?.value || '').trim().toUpperCase();
+            if (!query) {
+                showToast('Ingresa un número de solicitud (ej. SAMU-1024).');
+                return;
+            }
+            const found = requestsStore.find((r) => r.id.toUpperCase() === query);
+            if (!found) {
+                showToast(`No se encontró la solicitud ${query}.`);
+                speakText(`No se encontró la solicitud ${query}.`, true);
+                return;
+            }
+            showConfirmationCard(found);
+            speakText(`Mostrando estado de ${found.id}: ${found.status}.`, true);
+        }
+
+        // =====================================================================
+        // DISPATCH CENTER, FLEET & CREW UPDATES
+        // =====================================================================
+        function simulateIncomingCitizenCall() {
+            const sampleCommunes = ['Concepción', 'Talcahuano', 'San Pedro de la Paz', 'Chiguayante', 'Coronel', 'Cañete'];
+            const commune = sampleCommunes[requestsStore.length % sampleCommunes.length];
+            const symptomItem = SYMPTOM_OPTIONS[requestsStore.length % SYMPTOM_OPTIONS.length];
+            const symptom = symptomItem.label;
+            const [lat, lng] = COMMUNE_COORDS[commune] || [DEFAULT_LAT, DEFAULT_LNG];
+            const id = 'SAMU-' + Math.floor(2000 + Math.random() * 7999);
+
+            const req = {
+                id,
+                source: 'Portal Ciudadano (Demo)',
+                time: new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }),
+                commune,
+                address: `Av. Principal ${100 + requestsStore.length * 25}`,
+                phone: '+56 9 5555 1310',
+                name: 'Paciente Simulado',
+                symptom,
+                notes: 'Caso de prueba en plataforma.',
+                lat,
+                lng,
+                priority: 'Pendiente de evaluación',
+                unit: '',
+                status: 'Solicitud recibida'
+            };
+
+            requestsStore.unshift(req);
+            addAuditLog(`Solicitud simulada ${id} ingresó desde ${commune}.`);
+            renderDispatchBoard();
+            selectRequestForRegulator(id);
+            showToast(`Ingresó ${id} en ${commune}`);
+        }
+
+        function renderFleetGrid() {
+            const grid = document.getElementById('fleet-status-grid');
+            if (!grid) return;
+
+            grid.innerHTML = fleetUnits.map((u) => {
+                const isBusy = u.status !== 'Disponible';
+                return `
+                    <div class="bg-white rounded-2xl shadow border border-slate-200 p-3.5 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="font-black text-samu-navy text-sm">Móvil ${u.id}</span>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${isBusy ? 'bg-amber-100 text-amber-900' : 'bg-green-100 text-green-900'}">
+                                ${escapeHtml(u.status)}
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500">${escapeHtml(u.base)}</p>
+                        ${u.assignedTicket ? `
+                            <p class="text-xs font-bold text-samu-blue">Ticket: ${escapeHtml(u.assignedTicket)}</p>
+                            <div class="flex flex-wrap gap-1.5 pt-1">
+                                <button type="button" onclick="updateCrewStatus('${u.id}', 'Ambulancia en desplazamiento', 'En Ruta')"
+                                    class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer">
+                                    En Ruta
+                                </button>
+                                <button type="button" onclick="updateCrewStatus('${u.id}', 'Atención en desarrollo', 'En Lugar')"
+                                    class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer">
+                                    En Lugar
+                                </button>
+                                <button type="button" onclick="updateCrewStatus('${u.id}', 'Procedimiento finalizado', 'Disponible')"
+                                    class="px-2.5 py-1 rounded-lg bg-samu-green hover:bg-green-800 text-white text-[11px] font-bold cursor-pointer">
+                                    Finalizar
+                                </button>
+                            </div>
+                        ` : '<p class="text-[11px] text-slate-400">Sin asignación activa</p>'}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateCrewStatus(unitId, newTicketStatus, newUnitStatus) {
+            const unit = fleetUnits.find((u) => u.id === unitId);
+            if (!unit) return;
+
+            const ticketId = unit.assignedTicket;
+            const req = requestsStore.find((r) => r.id === ticketId);
+
+            if (req) {
+                req.status = newTicketStatus;
+                addAuditLog(`Tripulación ${unitId} actualizó ${req.id} a "${newTicketStatus}".`);
+            }
+
+            if (newUnitStatus === 'Disponible') {
+                unit.status = 'Disponible';
+                unit.assignedTicket = null;
+            } else {
+                unit.status = newUnitStatus;
+            }
+
+            renderDispatchBoard();
+            if (selectedRequestId) selectRequestForRegulator(selectedRequestId);
+            if (req && currentTrackedTicketId === req.id) showConfirmationCard(req);
+            showToast(`Móvil ${unitId}: ${newTicketStatus}`);
+        }
+
+        function renderDispatchBoard() {
+            renderFleetGrid();
+            const list = document.getElementById('requests-list');
+            const countEl = document.getElementById('requests-count');
+            if (countEl) countEl.textContent = String(requestsStore.length);
+            if (!list) return;
+
+            if (requestsStore.length === 0) {
+                list.innerHTML = '<p class="text-sm text-slate-500 py-4">No hay solicitudes ciudadanas registradas todavía.</p>';
+                return;
+            }
+
+            list.innerHTML = requestsStore.map((req) => {
+                const isSelected = req.id === selectedRequestId;
+                return `
+                    <div onclick="selectRequestForRegulator('${req.id}')"
+                        class="p-3.5 rounded-xl border-2 transition cursor-pointer ${isSelected ? 'border-samu-blue bg-blue-50/50' : 'border-slate-200 hover:border-slate-300 bg-white'}">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-black text-sm text-samu-navy">${escapeHtml(req.id)} · ${escapeHtml(req.commune)}</span>
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-slate-100 text-slate-800">${escapeHtml(req.status)}</span>
+                        </div>
+                        <p class="text-xs font-bold text-samu-red mt-1">${escapeHtml(req.symptom)}</p>
+                        <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(req.address)} · Tel: ${escapeHtml(req.phone)} · Hora: ${escapeHtml(req.time)}</p>
+                        ${req.unit ? `<p class="text-xs font-bold text-samu-blue mt-1">Móvil asignado: ${escapeHtml(req.unit)} (${escapeHtml(req.priority)})</p>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectRequestForRegulator(reqId) {
+            const req = requestsStore.find((r) => r.id === reqId);
+            if (!req) return;
+            selectedRequestId = req.id;
+
+            document.getElementById('no-selection-msg').classList.add('hidden');
+            document.getElementById('active-request-controls').classList.remove('hidden');
+
+            document.getElementById('reg-ticket-id').textContent = `${req.id} — ${req.symptom}`;
+            document.getElementById('reg-patient-info').textContent = `${req.name} · Tel: ${req.phone}`;
+            document.getElementById('reg-location-info').textContent = `${req.commune}, ${req.address} (${req.lat.toFixed(4)}, ${req.lng.toFixed(4)})`;
+            document.getElementById('reg-gmaps-link').href = `https://www.google.com/maps?q=${req.lat},${req.lng}&z=16`;
+
+            const prioSelect = document.getElementById('reg-priority');
+            if (prioSelect) {
+                prioSelect.value = req.priority && req.priority !== 'Pendiente de evaluación' ? req.priority : 'C2 - Urgencia';
+            }
+            document.getElementById('reg-unit').value = req.unit || '';
+            document.getElementById('reg-status').value = req.status || 'En evaluación por el Centro Regulador';
+
+            renderDispatchBoard();
+        }
+
+        function saveRegulatorDecision() {
+            if (!selectedRequestId) return;
+            const req = requestsStore.find((r) => r.id === selectedRequestId);
+            if (!req) return;
+
+            const priority = document.getElementById('reg-priority').value;
+            const unitId = document.getElementById('reg-unit').value;
+            const status = document.getElementById('reg-status').value;
+
+            req.priority = priority;
+            req.unit = unitId;
+            req.status = status;
+
+            if (unitId) {
+                fleetUnits.forEach((u) => {
+                    if (u.assignedTicket === req.id && u.id !== unitId) {
+                        u.status = 'Disponible';
+                        u.assignedTicket = null;
+                    }
+                });
+                const chosenUnit = fleetUnits.find((u) => u.id === unitId);
+                if (chosenUnit) {
+                    chosenUnit.assignedTicket = req.id;
+                    chosenUnit.status = status === 'Procedimiento finalizado' ? 'Disponible' : 'Asignado';
+                }
+            }
+
+            addAuditLog(`Regulador actualizó ${req.id}: Prioridad ${priority}, Móvil ${unitId || 'Ninguno'}, Estado "${status}".`);
+            renderDispatchBoard();
+            selectRequestForRegulator(req.id);
+            if (currentTrackedTicketId === req.id) showConfirmationCard(req);
+            showToast(`Actualización guardada para ${req.id}`);
+        }
+
+        // =====================================================================
+        // INITIALIZATION
+        // =====================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                if (typeof lucide !== 'undefined' && lucide.createIcons) {
+                    lucide.createIcons();
+                }
+            } catch (e) {}
+
+            if (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis.addEventListener) {
+                window.speechSynthesis.addEventListener('voiceschanged', () => {
+                    window.speechSynthesis.getVoices();
+                });
+            }
+
+            renderSymptomOptions();
+            renderAuditLog();
+            renderDispatchBoard();
+            attachScreenReaderTouchListeners();
+            updateGoogleMapsLink();
+            drawUrbanFallbackMap('Concepción');
+        });
+    </script>
+</body>
+</html>
