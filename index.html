@@ -36,6 +36,7 @@
             -webkit-overflow-scrolling: touch;
             height: auto;
             min-height: 100%;
+            max-width: 100vw;
         }
         #urban-fallback-canvas {
             touch-action: none;
@@ -80,12 +81,12 @@
     <!-- Barra de navegación y accesibilidad -->
     <header class="bg-samu-navy text-white shadow-md relative sm:sticky sm:top-0 z-30">
         <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
+            <div class="flex items-center justify-between gap-2 min-w-0">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
                     <span class="w-8 h-8 rounded-lg bg-samu-red flex items-center justify-center font-black text-base shadow shrink-0" aria-hidden="true">
                         <i class="fa-solid fa-truck-medical"></i>
                     </span>
-                    <div class="truncate">
+                    <div class="min-w-0">
                         <h1 class="font-extrabold text-sm sm:text-base leading-tight tracking-tight truncate">SAMU CONECTA 131</h1>
                         <p class="text-[11px] text-slate-300 leading-tight truncate">Biobío · Emergencias</p>
                     </div>
@@ -93,34 +94,34 @@
 
                 <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700 shrink-0" role="group" aria-label="Cambiar vista del sistema">
                     <button id="tab-citizen" type="button" onclick="switchView('citizen')"
-                        class="px-2.5 py-1 rounded-md text-xs font-bold bg-samu-blue text-white transition min-h-[32px]">
+                        class="px-2 py-1 rounded-md text-[11px] sm:text-xs font-bold bg-samu-blue text-white transition min-h-[32px] whitespace-nowrap">
                         Ciudadano
                     </button>
                     <button id="tab-dispatch" type="button" onclick="switchView('dispatch')"
-                        class="px-2.5 py-1 rounded-md text-xs font-bold text-slate-300 hover:text-white transition min-h-[32px]">
+                        class="px-2 py-1 rounded-md text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white transition min-h-[32px] whitespace-nowrap">
                         Regulador
                     </button>
                 </div>
             </div>
 
             <!-- Controles de accesibilidad -->
-            <div class="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2">
+            <div class="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <button id="btn-toggle-voice" type="button" onclick="readCurrentScreenAloud()" aria-pressed="false"
-                    class="px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white border border-blue-400/40 flex items-center justify-center gap-1.5 min-h-[36px]">
-                    <i class="fa-solid fa-volume-high" aria-hidden="true"></i>
-                    <span id="label-voice-btn">Voz</span>
+                    class="px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white border border-blue-400/40 flex items-center justify-center gap-1 min-h-[36px] min-w-0 truncate">
+                    <i class="fa-solid fa-volume-high shrink-0" aria-hidden="true"></i>
+                    <span id="label-voice-btn" class="truncate">Voz</span>
                 </button>
 
                 <button id="btn-voice-command" type="button" onclick="toggleVoiceCommandInput()" aria-pressed="false"
-                    class="px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-indigo-900 hover:bg-indigo-800 text-white border border-indigo-400/40 flex items-center justify-center gap-1.5 min-h-[36px]">
-                    <i class="fa-solid fa-microphone-lines" aria-hidden="true"></i>
-                    <span id="label-command-btn">Hablar</span>
+                    class="px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-indigo-900 hover:bg-indigo-800 text-white border border-indigo-400/40 flex items-center justify-center gap-1 min-h-[36px] min-w-0 truncate">
+                    <i class="fa-solid fa-microphone-lines shrink-0" aria-hidden="true"></i>
+                    <span id="label-command-btn" class="truncate">Hablar</span>
                 </button>
 
                 <button id="btn-high-contrast" type="button" onclick="toggleHighContrast()" aria-pressed="false"
-                    class="px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-slate-800 hover:bg-slate-700 text-yellow-300 border border-yellow-400/50 flex items-center justify-center gap-1.5 min-h-[36px]">
-                    <i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i>
-                    <span>Contraste</span>
+                    class="px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-slate-800 hover:bg-slate-700 text-yellow-300 border border-yellow-400/50 flex items-center justify-center gap-1 min-h-[36px] min-w-0 truncate">
+                    <i class="fa-solid fa-circle-half-stroke shrink-0" aria-hidden="true"></i>
+                    <span class="truncate">Contraste</span>
                 </button>
             </div>
         </div>
@@ -242,14 +243,14 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <button type="button" onclick="openDisabilityChatbox()"
-                            class="p-3.5 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white font-extrabold text-xs sm:text-sm text-left flex items-center gap-2.5 cursor-pointer min-h-[50px]">
+                            class="p-3.5 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white font-extrabold text-xs sm:text-sm text-left flex items-center gap-2.5 cursor-pointer min-h-[50px] min-w-0">
                             <i class="fa-solid fa-universal-access text-lg shrink-0" aria-hidden="true"></i>
-                            <span>Sí, persona con discapacidad (Chatbox)</span>
+                            <span class="break-words">Sí, persona con discapacidad (Chatbox)</span>
                         </button>
                         <button type="button" onclick="selectNoDisabilityFlow()"
-                            class="p-3.5 rounded-xl bg-white hover:bg-slate-100 text-samu-navy border-2 border-slate-300 font-extrabold text-xs sm:text-sm text-left flex items-center gap-2.5 cursor-pointer min-h-[50px]">
+                            class="p-3.5 rounded-xl bg-white hover:bg-slate-100 text-samu-navy border-2 border-slate-300 font-extrabold text-xs sm:text-sm text-left flex items-center gap-2.5 cursor-pointer min-h-[50px] min-w-0">
                             <i class="fa-solid fa-location-crosshairs text-samu-red text-lg shrink-0" aria-hidden="true"></i>
-                            <span>No, usar mapa y GPS</span>
+                            <span class="break-words">No, usar mapa y GPS</span>
                         </button>
                     </div>
                 </div>
@@ -1588,7 +1589,9 @@
             }
 
             const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechRec) {
+            const hasGetUserMedia = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+
+            if (!SpeechRec && !hasGetUserMedia) {
                 recordWithMediaRecorderFallback(audioBtn, audioLabel);
                 return;
             }
@@ -1599,6 +1602,27 @@
                     window.speechSynthesis.cancel();
                 }
             } catch (e) {}
+
+            // En Chrome/Android primero solicitamos el permiso del micrófono con getUserMedia
+            // y cerramos ese stream de prueba antes de iniciar SpeechRecognition para evitar
+            // que el navegador muestre "bloqueado" o mantenga ocupado el dispositivo de audio.
+            if (hasGetUserMedia && /Android/i.test(navigator.userAgent || '')) {
+                try {
+                    const probeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    probeStream.getTracks().forEach((t) => t.stop());
+                } catch (permErr) {
+                    const errName = permErr?.name || '';
+                    if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+                        addChatMessage('bot', 'El micrófono está bloqueado en este navegador. Toca el ícono de ajustes/candado de la barra de dirección para permitir el micrófono o escribe aquí tu emergencia.', true);
+                        return;
+                    }
+                }
+            }
+
+            if (!SpeechRec) {
+                recordWithMediaRecorderFallback(audioBtn, audioLabel);
+                return;
+            }
 
             liveAudioTranscriptBuffer = '';
             let finalTranscript = '';
