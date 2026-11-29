@@ -334,6 +334,10 @@
                     <div id="disability-chat-messages" class="h-64 overflow-y-auto p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5" aria-live="polite">
                         <!-- Populated via JS -->
                     </div>
+                    <p id="disability-chat-ai-status" class="hidden text-xs font-bold text-samu-blue flex items-center gap-1.5" role="status">
+                        <i class="fa-solid fa-sparkles fa-beat" aria-hidden="true"></i>
+                        <span>Interpretando emergencia con IA...</span>
+                    </p>
 
                     <!-- Extracted Emergency Summary Strip -->
                     <div id="disability-extracted-summary" class="p-3 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-800 space-y-1">
@@ -797,6 +801,7 @@
         let chatHistory = [];
         let lastBotChatMessage = '';
         let isAnalyzingChatWithAI = false;
+        let lastAudioTurn = false;
         let chatDraft = {
             commune: 'Concepción',
             address: '',
@@ -863,7 +868,7 @@
             }
             renderChatMessages();
 
-            if (sender === 'bot' && (speakResponse || voiceEnabled)) {
+            if (sender === 'bot' && (speakResponse || voiceEnabled || lastAudioTurn)) {
                 updateSpeechBar(text, true);
                 speakWithSynthesis(text);
             }
@@ -995,9 +1000,14 @@
                 if (addrInput) addrInput.value = chatDraft.address;
             }
 
-            // 5. Observaciones / contexto clínico
+            // 5. Observaciones / contexto clínico (evita duplicar si ya se registró el mismo turno)
             const detailNote = aiData && aiData.clinicalSummary ? `${raw} (${aiData.clinicalSummary})` : raw;
-            chatDraft.notes = chatDraft.notes ? `${chatDraft.notes} | ${detailNote}` : detailNote;
+            const currentNotes = chatDraft.notes || '';
+            if (!currentNotes.includes(raw)) {
+                chatDraft.notes = currentNotes ? `${currentNotes} | ${detailNote}` : detailNote;
+            } else if (aiData && aiData.clinicalSummary && !currentNotes.includes(aiData.clinicalSummary)) {
+                chatDraft.notes = `${currentNotes} (${aiData.clinicalSummary})`;
+            }
             const notesInput = document.getElementById('field-notes');
             if (notesInput) notesInput.value = chatDraft.notes;
 
@@ -1099,6 +1109,7 @@
             const clean = String(text || '').trim();
             if (!clean || isAnalyzingChatWithAI) return;
 
+            lastAudioTurn = Boolean(isAudioMessage);
             const time = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
             chatHistory.push({
                 sender: 'user',
@@ -1112,8 +1123,13 @@
             applyExtractedEmergencyData(clean, null);
 
             isAnalyzingChatWithAI = true;
+            const aiStatusEl = document.getElementById('disability-chat-ai-status');
+            if (aiStatusEl) aiStatusEl.classList.remove('hidden');
+
             const aiData = await interpretEmergencyWithGemini(clean);
+
             isAnalyzingChatWithAI = false;
+            if (aiStatusEl) aiStatusEl.classList.add('hidden');
 
             if (aiData) {
                 applyExtractedEmergencyData(clean, aiData);
@@ -1213,6 +1229,10 @@
 
             const id = 'SAMU-' + Math.floor(1000 + Math.random() * 9000);
             const nowStr = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+            const chatTranscript = chatHistory
+                .filter((m) => m.sender === 'user')
+                .map((m) => m.text)
+                .join(' / ');
 
             const newReq = {
                 id,
@@ -1223,7 +1243,7 @@
                 phone: finalPhone,
                 name: 'Usuario con Discapacidad',
                 symptom: finalSymptom,
-                notes: chatDraft.notes || 'Solicitud registrada desde chatbox de persona con discapacidad.',
+                notes: chatDraft.notes || chatTranscript || 'Solicitud registrada desde chatbox de persona con discapacidad.',
                 lat: currentCitizenCoords.lat,
                 lng: currentCitizenCoords.lng,
                 priority: 'Pendiente de evaluación',
@@ -1233,7 +1253,7 @@
 
             requestsStore.unshift(newReq);
             addAuditLog(`Solicitud ${id} registrada desde Módulo Persona con Discapacidad en ${finalCommune}.`);
-            addChatMessage('bot', `Solicitud ${id} registrada con estado: Solicitud recibida.`, voiceEnabled);
+            addChatMessage('bot', `Solicitud ${id} registrada con estado: Solicitud recibida.`, voiceEnabled || lastAudioTurn);
 
             document.getElementById('disability-chat-container').classList.add('hidden');
             showConfirmationCard(newReq);
