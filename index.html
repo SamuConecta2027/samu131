@@ -914,11 +914,11 @@
                 addChatMessage(
                     'bot',
                     'Hola, estás en el chatbox de emergencia para personas con discapacidad. Puedes escribir o mandar un audio indicando qué ocurre, tu comuna, dirección o ubicación y un teléfono.',
-                    true
+                    false
                 );
             } else {
                 renderChatMessages();
-                if (lastBotChatMessage) {
+                if (lastBotChatMessage && voiceEnabled) {
                     updateSpeechBar(lastBotChatMessage, true);
                     speakWithSynthesis(lastBotChatMessage);
                 }
