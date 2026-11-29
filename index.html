@@ -240,11 +240,6 @@
                         </button>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <button type="button" onclick="openDisabilityChatbox('deaf')"
-                            class="p-3 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white font-extrabold text-xs text-left flex items-center gap-2 cursor-pointer min-h-[48px]">
-                            <i class="fa-solid fa-ear-deaf text-base shrink-0" aria-hidden="true"></i>
-                            <span>Sí, persona sorda (Chat escrito)</span>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <button type="button" onclick="openDisabilityChatbox()"
                             class="p-3.5 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white font-extrabold text-xs sm:text-sm text-left flex items-center gap-2.5 cursor-pointer min-h-[50px]">
@@ -313,13 +308,6 @@
                     <!-- Unified Mode Banner -->
                     <div id="disability-mode-banner" class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs sm:text-sm text-indigo-950 font-semibold leading-snug">
                         <strong>Chatbox Persona con Discapacidad:</strong> puedes <strong>escribir</strong> tu mensaje o <strong>mandar audio</strong> hablando lo que ocurre, tu comuna o dirección y teléfono.
-                    </div>
-                </div>
-
-                <div class="p-4 sm:p-5 space-y-4">
-                    <!-- Active Mode Banner -->
-                    <div id="disability-mode-banner" class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs sm:text-sm text-indigo-950 font-semibold leading-snug">
-                        Modo <strong>Persona Sorda (Chat escrito)</strong>: escribe lo que ocurre, tu comuna o dirección y teléfono. Responde de forma breve y clara.
                     </div>
 
                     <!-- Quick Emergency Chips for Fast Communication -->
@@ -805,45 +793,6 @@
         let voiceRecognition = null;
         let isListeningVoiceCommands = false;
 
-        let disabilityMode = 'deaf'; // 'deaf' | 'blind'
-        let chatHistory = [];
-        let lastBotChatMessage = '';
-        let chatDraft = {
-            commune: 'Concepción',
-            address: '',
-            phone: '',
-            symptom: '',
-            notes: '',
-            hasGPS: false
-        };
-
-        // =====================================================================
-        // DISABILITY ENTRY & UNIFIED CHATBOX (DEAF TEXT + BLIND VOICE/AUDIO)
-        // =====================================================================
-        function announceDisabilityQuestion(forceSpeak = false) {
-            const msg = '¿Tienes discapacidad? Si eres persona sorda, usa el chatbox escrito. Si eres persona ciega, usa el chatbox con voz y envío de audio. Si no tienes discapacidad, usa la solicitud con ubicación georreferenciada.';
-            announceLive(msg);
-            if (forceSpeak || voiceEnabled || disabilityMode === 'blind') {
-                voiceEnabled = true;
-                const voiceBtn = document.getElementById('btn-toggle-voice');
-                if (voiceBtn) voiceBtn.setAttribute('aria-pressed', 'true');
-                updateSpeechBar(msg, true);
-                speakWithSynthesis(msg);
-            }
-        }
-
-        function selectNoDisabilityFlow() {
-            disabilityMode = 'standard';
-            const msg = 'Modo estándar seleccionado: envío de solicitud con ubicación georreferenciada.';
-            announceLive(msg);
-            if (voiceEnabled) speakText(msg, false);
-            startCitizenRequest();
-        }
-
-        function openDisabilityChatbox(mode = 'deaf') {
-            document.getElementById('citizen-landing').classList.add('hidden');
-            document.getElementById('citizen-form-container').classList.add('hidden');
-            document.getElementById('citizen-confirmation').classList.add('hidden');
         let disabilityMode = 'unified'; // 'unified' | 'standard'
         let chatHistory = [];
         let lastBotChatMessage = '';
