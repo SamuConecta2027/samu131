@@ -64,6 +64,23 @@ select,#rm{width:100%;min-height:44px;font:inherit;padding:.4rem;border-radius:1
 #toast{position:fixed;left:1rem;right:1rem;bottom:1rem;background:#0D233A;color:#fff;padding:.8rem;border-radius:12px;z-index:9}
 ul.t{padding-left:1.1rem;margin:.3rem 0}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+body{background:linear-gradient(180deg,#dde7f3 0,var(--bg) 18rem) fixed}
+header{background:linear-gradient(135deg,#0a1b2e,#14406b)}
+.hero{border-top:6px solid var(--red)}
+main .big{display:flex;gap:.7rem;border-radius:16px;min-height:72px}
+main .r.big{background:linear-gradient(180deg,#d32f2f,#a31919)}
+main .p.big{background:linear-gradient(180deg,#2a74cf,#17509a);color:#fff}
+.iw{width:2.4rem;height:2.4rem;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:1.2rem}
+.top{background:#0D233A;color:#fff;margin:-1rem -1rem 0;padding:.7rem 1rem;border-radius:20px 20px 0 0}
+.top .b{min-height:40px;background:#1e3a5f;color:#fff;border-color:#4b6a93}
+.prog{height:6px;background:var(--bd);margin:0 -1rem .9rem}.prog i{display:block;height:100%;width:0;background:var(--green);transition:width .3s}
+.m{box-shadow:0 1px 3px rgba(0,0,0,.12)}.m.bot{border:1px solid var(--bd)}
+#opts .b{box-shadow:0 2px 6px rgba(0,0,0,.12)}#opts.sy .b{border-radius:14px}#chips .b{border-radius:99px}
+#sil{width:100%;margin-top:.6rem;border-color:var(--red);color:var(--red)}
+footer{max-width:42rem;margin:0 auto;padding:1rem;text-align:center;font-size:.85rem;opacity:.85}footer b{font-size:1.05rem}
+:root[data-theme=contrast] header,:root[data-theme=contrast] .top{background:#000}
+:root[data-theme=contrast] main .big{background:#000!important;color:#ff0!important;border:3px solid #ff0}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
 </style>
 </head>
 <body>
@@ -90,12 +107,13 @@ ul.t{padding-left:1.1rem;margin:.3rem 0}
       <div class="row"><div><span class="k">Acceso asistido</span><h3>¿Cómo prefieres comunicarte?</h3><p>Llama si puedes hablar. Si no, escribe o graba un audio. No necesitas declarar una discapacidad.</p></div>
       <button class="b ear" id="ear" aria-label="Escuchar las opciones en voz alta">🔊</button></div>
     </div>
-    <a class="b r big" href="tel:131"><span aria-hidden="true">📞&nbsp;</span>Llamar al 131</a>
-    <button class="b p big" id="go"><span aria-hidden="true">💬&nbsp;</span>Pedir ayuda por chat</button>
+    <a class="b r big" href="tel:131"><span class="iw" aria-hidden="true">📞</span>Llamar al 131</a>
+    <button class="b p big" id="go"><span class="iw" aria-hidden="true">💬</span>Pedir ayuda por chat</button>
   </div>
 
   <section id="chat" class="card" hidden aria-labelledby="chh">
     <div class="top"><button class="b" id="back">Volver</button><h2 id="chh" tabindex="-1">Chat de ayuda</h2></div>
+    <div class="prog" aria-hidden="true"><i id="pg"></i></div>
     <div id="alert" class="warn" role="alert" hidden><strong>Posible riesgo vital.</strong> Si puedes, llama ahora al 131. Puedes seguir aquí mientras tanto. <a class="b r" href="tel:131">Llamar al 131</a></div>
     <div id="log" role="log" aria-live="polite" aria-label="Conversación"></div>
     <div id="opts" role="group" aria-label="Respuestas rápidas"></div>
@@ -103,8 +121,10 @@ ul.t{padding-left:1.1rem;margin:.3rem 0}
       <label class="sr" for="inp">Escribe tu mensaje</label>
       <input id="inp" autocomplete="off" enterkeyhint="send" placeholder="Escribe aquí o usa los botones">
       <button class="b p">Enviar</button>
+      <button type="button" class="b" id="dic" aria-pressed="false">Dictar</button>
       <button type="button" class="b" id="mic" aria-pressed="false">Grabar audio</button>
     </form>
+    <button type="button" class="b" id="sil">🤫 Estoy en peligro y no puedo hacer ruido</button>
     <div id="chips" aria-label="Datos reunidos. Toca uno para corregirlo"></div>
     <button id="sendbtn" class="b r big" disabled>Enviar solicitud ahora</button>
     <div id="cd" class="warn" hidden><span id="cdm" role="status"></span> <span aria-hidden="true" id="n"></span> <button class="b" id="cancel">Cancelar envío</button></div>
@@ -131,9 +151,11 @@ ul.t{padding-left:1.1rem;margin:.3rem 0}
   <div class="card"><h2>Bitácora</h2><ul class="t" id="al"></ul></div>
 </section>
 </main>
+<footer><b>131</b> SAMU · <b>132</b> Bomberos · <b>133</b> Carabineros<br>Llamadas gratuitas desde cualquier teléfono. Demo educativa sin conexión a servicios reales.</footer>
 <div id="toast" role="status" hidden></div>
 
 <script>
+const TRANSCRIBE_URL=''; // Producción: endpoint propio que transcribe el audio (p. ej. Whisper en tu servidor)
 const DEMO=true; // En producción: false (activa la llamada real tel:131)
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -148,15 +170,26 @@ let voice=false,welcomed=false;try{voice=localStorage.getItem('samu-voice')==='1
 const HOME_TXT='SAMU Conecta 131, demostración. Para llamar al 131, toca el botón rojo grande. Para pedir ayuda por chat, toca el botón azul que está debajo. Para silenciar la voz, toca el botón oscuro de arriba.';
 function say(t){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='es-CL';u.rate=.95;speechSynthesis.speak(u)}
 function setVoice(on,speak){voice=on;$('vo').setAttribute('aria-pressed',on);$('vo').textContent=on?'🔊 Guía por voz activada (tocar para silenciar)':'🔊 Activar guía por voz';try{localStorage.setItem('samu-voice',on?'1':'0')}catch(e){}if(on&&speak)say(HOME_TXT);else if(!on&&window.speechSynthesis)speechSynthesis.cancel()}
+async function transcribe(blob,m){if(!TRANSCRIBE_URL)return;try{const r=await fetch(TRANSCRIBE_URL,{method:'POST',headers:{'Content-Type':blob.type},body:blob}),j=await r.json();if(j.text){m.tr=j.text;bot('Transcripción automática, sin verificar: «'+j.text+'». Si hay un error, escríbelo de nuevo.')}}catch(e){}}
+let dic=null;
+function dictate(){const R=window.SpeechRecognition||window.webkitSpeechRecognition,b=$('dic');
+  if(!R)return bot('Tu navegador no permite dictado. Escribe o graba un audio.');
+  if(dic){dic.stop();return}
+  dic=new R();dic.lang='es-CL';dic.interimResults=true;
+  dic.onresult=e=>{$('inp').value=[...e.results].map(r=>r[0].transcript).join(' ')};
+  dic.onerror=()=>{};
+  dic.onend=()=>{dic=null;b.setAttribute('aria-pressed','false');b.textContent='Dictar';if($('inp').value)bot('Revisa el texto y toca Enviar. El dictado puede equivocarse.')};
+  b.setAttribute('aria-pressed','true');b.textContent='Detener dictado';dic.start()}
 function chooseSym(){bot('Elige el motivo de la consulta.');S.skip.sym=false;renderOpts(ST.find(s=>s.k==='sym'))}
-const blank=()=>({d:{here:null,addr:'',phone:'',sym:'',cons:'',resp:'',note:'',loc:null},skip:{},crit:false,msgs:[],audios:[],edit:null});
+const blank=()=>({d:{here:null,addr:'',phone:'',sym:'',cons:'',resp:'',note:'',need:'',loc:null},skip:{},crit:false,silent:false,msgs:[],audios:[],edit:null});
 
 // Preguntas: primero ubicación y teléfono (si se corta la conexión, lo esencial ya está).
 const ST=[
- {k:'here',q:()=>'Hola. Te haré pocas preguntas, una por una. Primero: ¿la persona que necesita ayuda está donde tú estás?',o:()=>['Sí, estoy con ella','No, está en otro lugar'],set:(v,d)=>d.here=v.startsWith('Sí'),done:d=>d.here!==null,noskip:1},
+ {k:'sym',q:()=>'Hola. Te haré pocas preguntas, una por una. Primero: ¿cuál es el motivo de la consulta? Elige una opción o cuéntalo con tus palabras.',o:()=>SYMS,set:(v,d)=>d.sym=v,done:d=>!!d.sym},
+ {k:'here',q:()=>'¿La persona que necesita ayuda está donde tú estás?',o:()=>['Sí, estoy con ella','No, está en otro lugar'],set:(v,d)=>d.here=v.startsWith('Sí'),done:d=>d.here!==null,noskip:1},
  {k:'loc',q:d=>d.here?'¿Dónde están? Comparte tu ubicación o escribe comuna, calle y número.':'¿Dónde está la persona? Escribe comuna, calle y número, o una referencia.',o:d=>d.here?['Compartir mi ubicación']:[],set:(v,d)=>d.addr=v,done:d=>!!(d.loc||d.addr)},
  {k:'phone',q:()=>'¿Cuál es un teléfono celular para llamarte? Ejemplo: 9 8765 4321.',o:()=>[],set:(v,d)=>d.phone=v,done:d=>!!d.phone},
- {k:'sym',q:()=>'¿Qué le está pasando? Elige una opción o cuéntalo con tus palabras.',o:()=>SYMS,set:(v,d)=>d.sym=v,done:d=>!!d.sym},
+ {k:'need',q:()=>'¿Necesitas una forma especial de comunicación? Así el regulador sabrá cómo hablarte.',o:()=>['Soy sordo/a o con poca audición','No puedo hablar','Ceguera o baja visión','Discapacidad intelectual o cognitiva','Movilidad reducida','Ninguna'],set:(v,d)=>d.need=v,done:d=>!!d.need},
  {k:'cons',q:()=>'¿La persona está consciente? Es decir, ¿responde cuando le hablas?',o:()=>YN,set:(v,d)=>d.cons=v,done:d=>!!d.cons},
  {k:'resp',q:()=>'¿Respira normalmente?',o:()=>YN,set:(v,d)=>d.resp=v,done:d=>!!d.resp},
  {k:'note',q:()=>'¿Algo más que debamos saber? Por ejemplo: edad, puerta cerrada, escaleras.',o:()=>['Nada más'],set:(v,d)=>d.note=v==='Nada más'?'':v,done:()=>false}
@@ -196,7 +229,7 @@ function ask(prefix){
   bot((prefix?prefix+' ':'')+s.q(S.d));renderOpts(s);
 }
 function after(prefix){
-  const d=S.d;if(d.cons==='No'||d.resp==='No')flag();
+  const d=S.d;if(d.cons==='No'||d.resp==='No'||[0,1,2,5,6].includes(SYMS.indexOf(d.sym)))flag();
   save();refresh();ask(prefix);
 }
 function pick(s,v){
@@ -217,6 +250,7 @@ function handle(t){
     else if(s.k==='phone'){if(!p){ok=false;return bot('No pude leer el número. Escríbelo con 9 dígitos, por ejemplo 9 8765 4321.')}}
     else if(s.k==='sym'){if(!S.d.sym){S.d.sym='Otra emergencia';S.d.note=(S.d.note+' '+t).trim()}}
     else if(s.k==='cons'||s.k==='resp'){const y=parseYN(t);if(y)S.d[s.k]=y;else{S.d.note=(S.d.note+' '+t).trim();ok=false}}
+    else if(s.k==='need'){S.d.need=t}
     else if(s.k==='note'){S.d.note=(S.d.note+' '+t).trim();S.skip.note=true}
   }
   after(ok?'':'Lo anoté.');
@@ -234,6 +268,7 @@ function locate(){
 }
 function refresh(){
   const d=S.d,c=$('chips');c.replaceChildren();
+  $('pg').style.width=Math.round(['sym','here','loc','phone','need','cons'].filter(k=>ST.find(x=>x.k===k).done(d)||S.skip[k]).length/6*100)+'%';
   const mk=(k,l,v)=>{const b=document.createElement('button');b.type='button';b.className='b';b.textContent=l+': '+v+(v==='por indicar'?' · tocar para elegir':' (cambiar)');b.onclick=()=>{
     if(k==='sym')chooseSym();else{S.edit=k;bot(k==='phone'?'Escribe el teléfono correcto.':'Escribe la dirección correcta.')}};c.append(b)};
   if(d.loc||d.addr)mk('addr','Lugar',(d.addr||'')+(d.loc?(d.addr?' · ':'')+'GPS ±'+d.loc.acc+' m':''));
@@ -260,7 +295,7 @@ async function mic(){
     rec.ondataavailable=e=>e.data.size&&ch.push(e.data);
     rec.onstop=()=>{st.getTracks().forEach(t=>t.stop());b.textContent='Grabar audio';b.setAttribute('aria-pressed','false');
       const bl=new Blob(ch,{type:rec.mimeType||'audio/webm'});if(!bl.size)return;
-      const u=URL.createObjectURL(bl);S.audios.push(u);me('Audio enviado',u);
+      const u=URL.createObjectURL(bl);S.audios.push(u);me('Audio enviado',u);transcribe(bl,S.msgs[S.msgs.length-1]);
       bot('Audio guardado: el regulador podrá escucharlo. Si puedes, escribe también dirección y teléfono.')};
     rec.start();b.textContent='Detener y enviar';b.setAttribute('aria-pressed','true');
     setTimeout(()=>rec.state==='recording'&&rec.stop(),9e4);
@@ -276,7 +311,7 @@ function startSend(){
 function cancelSend(){clearInterval(timer);timer=null;$('cd').hidden=true;bot('Envío cancelado. Puedes seguir agregando datos.')}
 function submit(){
   const id='SAMU-'+[...crypto.getRandomValues(new Uint8Array(4))].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
-  const t={id,iso:new Date().toISOString(),d:{...S.d},crit:S.crit,prio:S.crit?'Posible C1':'Por evaluar',status:'Solicitud recibida',msgs:S.msgs.slice(),thread:[]};
+  const t={id,iso:new Date().toISOString(),d:{...S.d},crit:S.crit,silent:S.silent,prio:S.crit?'Posible C1':'Por evaluar',status:'Solicitud recibida',msgs:S.msgs.slice(),thread:[]};
   tickets.unshift(t);track=t;log('Ticket '+id+' creado'+(t.crit?' (señales de alerta)':''));
   try{localStorage.removeItem('samu-draft')}catch(e){}
   $('chat').hidden=true;$('done').hidden=false;renderDone();$('dh').focus();
@@ -290,7 +325,7 @@ function renderDone(){
 function log(x){audit.unshift(hhmm()+' · '+x);$('al').innerHTML=audit.map(a=>'<li>'+esc(a)+'</li>').join('')}
 function renderReg(){
   const now=Date.now(),a=[...tickets].sort((x,y)=>(y.crit-x.crit)||(x.iso<y.iso?-1:1));
-  $('rl').innerHTML=a.length?a.map(t=>'<button class="b item'+(t.crit?' crit':'')+'" data-id="'+esc(t.id)+'" aria-pressed="'+(t.id===sel)+'"><b>'+esc(t.id)+(t.crit?' · CRÍTICO':'')+'</b><br>'+esc(t.d.sym||'Motivo por precisar')+' · '+esc(t.d.addr||(t.d.loc?'Solo GPS':'Sin ubicación'))+'<br><small>Esperando '+Math.floor((now-Date.parse(t.iso))/6e4)+' min · '+esc(t.status)+'</small></button>').join(''):'<p>Sin solicitudes. Crea una desde la vista Ciudadano.</p>';
+  $('rl').innerHTML=a.length?a.map(t=>'<button class="b item'+(t.crit?' crit':'')+'" data-id="'+esc(t.id)+'" aria-pressed="'+(t.id===sel)+'"><b>'+esc(t.id)+(t.crit?' · CRÍTICO':'')+(t.silent?' · SILENCIOSO':'')+'</b><br>'+esc(t.d.sym||'Motivo por precisar')+' · '+esc(t.d.addr||(t.d.loc?'Solo GPS':'Sin ubicación'))+'<br><small>Esperando '+Math.floor((now-Date.parse(t.iso))/6e4)+' min · '+esc(t.status)+'</small></button>').join(''):'<p>Sin solicitudes. Crea una desde la vista Ciudadano.</p>';
 }
 function renderDetail(){
   const t=tickets.find(x=>x.id===sel),r=$('rd');if(!t){r.hidden=true;return}
@@ -298,9 +333,10 @@ function renderDetail(){
   if(d.here===false)w='La emergencia es en OTRO lugar: el GPS (si existe) es de quien llama, no del paciente.';
   else if(l)w='GPS del dispositivo ±'+l.acc+' m, tomado a las '+new Date(l.ts).toLocaleTimeString('es-CL')+'. Verificar con quien llama.';
   else w='Sin GPS válido: verificar la dirección con quien llama.';
-  const au=t.msgs.filter(m=>m.audio).map(m=>'<audio controls src="'+esc(m.audio)+'"></audio>').join('');
+  if(t.silent)w='SILENCIOSO: NO llamar a este número; comunicarse solo por chat. '+w;
+  const au=t.msgs.filter(m=>m.audio).map(m=>'<audio controls src="'+esc(m.audio)+'"></audio>'+(m.tr?'<p><small>Transcripción automática, sin verificar:</small> '+esc(m.tr)+'</p>':'')).join('');
   r.hidden=false;
-  r.innerHTML='<h2>'+esc(t.id)+'</h2><p>'+esc(d.sym||'Motivo por precisar')+' · Consciente: '+esc(d.cons||'?')+' · Respira: '+esc(d.resp||'?')+'</p><p>Lugar: '+esc(d.addr||'—')+'<br>Tel: '+esc(d.phone||'—')+'<br>Notas: '+esc(d.note||'—')+'</p><p><strong>'+esc(w)+'</strong></p>'+(l&&d.here?'<a class="b" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.lat+','+l.lng)+'">Abrir en Google Maps</a>':'')+au+
+  r.innerHTML='<h2>'+esc(t.id)+'</h2><p>'+esc(d.sym||'Motivo por precisar')+' · Consciente: '+esc(d.cons||'?')+' · Respira: '+esc(d.resp||'?')+'</p><p>Necesidad de comunicación: '+esc(d.need||'no informada')+'<br>Lugar: '+esc(d.addr||'—')+'<br>Tel: '+esc(d.phone||'—')+'<br>Notas: '+esc(d.note||'—')+'</p><p><strong>'+esc(w)+'</strong></p>'+(l&&d.here?'<a class="b" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.lat+','+l.lng)+'">Abrir en Google Maps</a>':'')+au+
   '<details><summary>Conversación completa</summary>'+t.msgs.map(m=>'<p><small>'+esc(m.who==='bot'?'Asistente':'Ciudadano')+' '+esc(m.time)+'</small><br>'+esc(m.text)+'</p>').join('')+'</details>'+
   '<label for="rm">Mensaje al ciudadano</label><input id="rm" placeholder="Ej: abre la puerta y enciende la luz exterior"><button class="b p" id="rs">Enviar mensaje</button>'+
   '<label for="rp">Prioridad</label><select id="rp"><option>Por evaluar</option><option>Posible C1</option><option>C1 - Riesgo vital</option><option>C2 - Urgencia</option><option>C3 - No vital</option></select>'+
@@ -320,7 +356,8 @@ $('go').onclick=startChat;
 $('vo').onclick=()=>setVoice(!voice,true);$('ear').onclick=()=>say(HOME_TXT);setVoice(voice,false);
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{if(voice&&!welcomed&&!$('home').hidden){welcomed=true;say(HOME_TXT)}},{once:true}));$('back').onclick=toHome;$('home2').onclick=toHome;
 $('f').onsubmit=e=>{e.preventDefault();const v=$('inp').value.trim();if(v){$('inp').value='';handle(v)}};
-$('mic').onclick=mic;$('sendbtn').onclick=startSend;$('cancel').onclick=cancelSend;
+$('mic').onclick=mic;$('dic').onclick=dictate;
+$('sil').onclick=()=>{S.silent=true;S.crit=true;setVoice(false,false);bot('Modo silencioso: no se usará voz. Se marcará tu solicitud para que el regulador NO te llame y te escriba solo por este chat. Cuando sea seguro, llama al 131.')};$('sendbtn').onclick=startSend;$('cancel').onclick=cancelSend;
 $('tc').onclick=()=>view('c');$('tr').onclick=()=>view('r');
 $('rl').onclick=e=>{const b=e.target.closest('[data-id]');if(b){sel=b.dataset.id;renderReg();renderDetail()}};
 let fs=18;const setFs=n=>{fs=Math.max(16,Math.min(28,n));document.documentElement.style.fontSize=fs+'px'};
