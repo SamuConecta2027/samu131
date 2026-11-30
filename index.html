@@ -76,6 +76,35 @@ main .p.big{background:linear-gradient(180deg,#2a74cf,#17509a);color:#fff}
 .prog{height:6px;background:var(--bd);margin:0 -1rem .9rem}.prog i{display:block;height:100%;width:0;background:var(--green);transition:width .3s}
 .m{box-shadow:0 1px 3px rgba(0,0,0,.12)}.m.bot{border:1px solid var(--bd)}
 #opts .b{box-shadow:0 2px 6px rgba(0,0,0,.12)}#opts.sy .b{border-radius:14px}#chips .b{border-radius:99px}
+main.wide{max-width:74rem}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.6rem;margin:.6rem 0}
+.kp div{background:var(--card);border:2px solid var(--bd);border-radius:14px;padding:.6rem .8rem;font-size:.85rem}
+.kp b{display:block;font-size:1.6rem;line-height:1.15}.kp .r1 b{color:var(--red)}
+.fl{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.8rem}.fl .b{min-height:42px;border-radius:99px}
+.rg{display:grid;gap:1rem;align-items:start}
+@media(min-width:62rem){.rg{grid-template-columns:minmax(21rem,27rem) 1fr}#rd{position:sticky;top:.5rem;max-height:96vh;overflow:auto}}
+.tk{display:block;width:100%;text-align:left;font-weight:500;padding:.7rem .8rem .7rem 1rem;margin:0 0 .6rem;border-left-width:9px;border-radius:14px;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+.tk[aria-pressed=true]{outline:3px solid var(--blue)}
+.tk .h,#rd .h{display:flex;justify-content:space-between;gap:.5rem;align-items:center}
+.tk .t1,.tk .l{display:block}.tk .t1{font-weight:800;font-size:1.02rem;margin:.2rem 0}.tk .l{font-size:.88rem}
+.tk .f{display:flex;justify-content:space-between;gap:.5rem;margin-top:.4rem;font-size:.8rem;flex-wrap:wrap}
+.bd{display:inline-block;padding:.1rem .6rem;border-radius:99px;font-size:.74rem;font-weight:800;color:#fff}
+.tg{display:inline-block;margin:.2rem .3rem 0 0;padding:.05rem .5rem;border-radius:99px;border:1px solid var(--bd);font-size:.74rem}
+.p1{border-left-color:#C62828}.p2{border-left-color:#EF6C00}.p3{border-left-color:#F9A825}.p4{border-left-color:#1565C0}.p5{border-left-color:#2E7D32}.p0{border-left-color:#78909C}
+.bd.p1{background:#C62828}.bd.p2{background:#B85400}.bd.p3{background:#7a5800}.bd.p4{background:#1565C0}.bd.p5{background:#2E7D32}.bd.p0{background:#546E7A}
+.tm.ok{color:var(--green)}.tm.w{color:#b45309;font-weight:700}.tm.x{color:var(--red);font-weight:800}
+.sec{border-top:1px solid var(--bd);padding-top:.7rem;margin-top:.8rem}.sec h3{margin:.1rem 0 .5rem;font-size:1rem}
+.box{border-radius:12px;padding:.6rem .8rem;border:2px solid var(--bd);font-weight:600}.box.w{background:var(--warn);border-color:var(--red)}
+.kv{display:grid;grid-template-columns:8.5rem 1fr;gap:.25rem .6rem;margin:0 0 .4rem}.kv dt{font-weight:700;opacity:.8}.kv dd{margin:0}
+.cv{display:flex;flex-direction:column;gap:.4rem;max-height:15rem;overflow:auto}.m.reg{background:#0D233A;color:#fff;align-self:flex-end}
+#rd label{display:block;font-weight:700;margin-top:.4rem}
+.edu{margin-top:1rem;border-top:1px solid var(--bd);padding-top:.8rem}.edu h3{margin:.1rem 0}.edu p{font-size:.85rem;margin:.3rem 0}
+.edu a{display:block;padding:.7rem .9rem;border:2px solid var(--bd);border-radius:12px;margin:.45rem 0;color:var(--fg);font-weight:700;text-decoration:none;background:var(--card)}
+.edu a small{display:block;font-weight:400;opacity:.75;font-size:.78rem}
+#evs{padding-left:1.3rem}#evs li{margin:.55rem 0;font-size:1.05rem}
+.gl{display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));margin:.6rem 0}
+.gu{justify-content:flex-start;gap:.7rem;text-align:left;min-height:60px}.gu small{display:block;font-weight:400;opacity:.8}
+#learn{margin-top:.4rem}#learn .iw{background:var(--bot)}
 #cm{width:100%;font:inherit;padding:.5rem;border-radius:10px;border:2px solid var(--bd);background:var(--card);color:var(--fg)}
 #sil{width:100%;margin-top:.6rem;border-color:var(--red);color:var(--red)}
 footer{max-width:42rem;margin:0 auto;padding:1rem;text-align:center;font-size:.85rem;opacity:.85}footer b{font-size:1.05rem}
@@ -110,6 +139,7 @@ footer{max-width:42rem;margin:0 auto;padding:1rem;text-align:center;font-size:.8
     </div>
     <a class="b r big" href="tel:131"><span class="iw" aria-hidden="true">📞</span>Llamar al 131</a>
     <button class="b p big" id="go"><span class="iw" aria-hidden="true">💬</span>Pedir ayuda por chat</button>
+    <button class="b big" id="learn"><span class="iw" aria-hidden="true">📘</span><span>Si no tienes una urgencia y quieres aprender, ingresa acá</span></button>
   </div>
 
   <section id="chat" class="card" hidden aria-labelledby="chh">
@@ -141,15 +171,36 @@ footer{max-width:42rem;margin:0 auto;padding:1rem;text-align:center;font-size:.8
     <div id="dth" aria-live="polite"></div>
     <button class="b r big" id="wor">La situación empeoró</button>
     <a class="b r big" href="tel:131">Llamar al 131</a>
+    <h3>Mientras esperas: guías rápidas</h3><div class="gl"></div>
     <button class="b big" id="home2">Volver al inicio</button>
+  </section>
+
+  <section id="lv" class="card" hidden aria-labelledby="lh">
+    <div class="top"><button class="b" id="lb">Volver</button><h2 id="lh" tabindex="-1">Aprende primeros auxilios</h2></div>
+    <p>Para cuando no hay una urgencia. Si alguien está en peligro ahora, <a href="tel:131">llama al 131</a>.</p>
+    <a class="b p big" id="sr" href="tel:6003607777"><span class="iw" aria-hidden="true">📞</span><span>Llamar a Salud Responde · 600 360 77 77</span></a>
+    <p><small>Orientación de salud por teléfono para consultas que no son una emergencia.</small></p>
+    <h3>Guías rápidas</h3><div class="gl"></div>
+    <h3>Para profundizar (enlaces externos)</h3><div id="edu"></div>
+    <p><small id="lsrc"></small></p>
+  </section>
+
+  <section id="ev" class="card" hidden aria-labelledby="evh">
+    <div class="top"><button class="b" id="evb">Volver</button><h2 id="evh" tabindex="-1"></h2></div>
+    <a class="b r big" href="tel:131" id="evc">Llamar al 131</a>
+    <button class="b" id="evl">🔊 Escuchar esta guía</button>
+    <h3>Qué hacer</h3><ol id="evs"></ol>
+    <div id="evn"></div>
+    <p><small id="evsrc"></small></p>
   </section>
 </section>
 
 <section id="vr" hidden>
-  <div class="card"><h2 id="rh" tabindex="-1">Centro regulador (demo)</h2>
-    <p><small>Sin autenticación solo por ser demo. En producción exige inicio de sesión, roles y registro de accesos.</small></p>
-    <div id="rl"></div></div>
-  <div class="card" id="rd" hidden></div>
+  <h2 id="rh" tabindex="-1">Centro regulador (demo)</h2>
+  <p><small>Sin autenticación solo por ser demo. En producción exige inicio de sesión, roles y registro de accesos.</small></p>
+  <div id="kp" class="kp"></div>
+  <div id="fl" class="fl" role="group" aria-label="Filtrar solicitudes"></div>
+  <div class="rg"><div id="rl"></div><div id="rd" class="card"></div></div>
   <div class="card"><h2>Bitácora</h2><ul class="t" id="al"></ul></div>
 </section>
 </main>
@@ -165,13 +216,37 @@ const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/
 const hhmm=()=>new Date().toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
 const COM={'Concepción':['Concepción','Talcahuano','Hualpén','Penco','Tomé','Florida','Hualqui','Chiguayante','San Pedro de la Paz','Coronel','Lota','Santa Juana'],'Arauco':['Arauco','Curanilahue','Lebu','Los Álamos','Cañete','Contulmo','Tirúa']};
 const findCom=t=>{const n=norm(t);return Object.values(COM).flat().find(c=>new RegExp('\\b'+norm(c)+'\\b').test(n))};
+const SRC='Basado en las guías AHA 2025 de RCP y AHA/Cruz Roja 2024 de primeros auxilios, adaptado. Contenido educativo: no ha sido validado por el SAMU ni el Minsal. Si el 131 te da otras instrucciones, síguelas.';
+const TOPICS=[
+{ico:'📞',c:'#fecaca',t:'Cuándo llamar al 131',sub:'Señales de alarma',call:1,steps:['Llama si la persona está inconsciente o no responde.','Si le cuesta respirar, tiene los labios azulados o no puede hablar.','Si siente dolor u opresión en el pecho.','Si tiene la cara caída, un brazo débil o dificultad para hablar de aparición brusca.','Si hay una hemorragia fuerte que no se detiene.','Si tiene una convulsión por primera vez, de más de 5 minutos o que se repite.','Si hay una quemadura grande o profunda, o en cara, manos o genitales.','Si se atraganta y no puede toser, hablar ni respirar.','Ante la duda, llama. El operador te dirá qué hacer: no cuelgues hasta que te lo indique.'],no:['No esperes a ver si mejora cuando hay signos de riesgo vital.']},
+{ico:'❤️',c:'#fecdd3',t:'Paro cardíaco: RCP con las manos',sub:'No responde y no respira',call:1,steps:['Verifica que el lugar sea seguro. Habla fuerte y toca los hombros: ¿responde?','Si no responde y no respira, o solo jadea, llama al 131 o pide a alguien que lo haga, y que traiga un desfibrilador (DEA).','Acuéstala boca arriba sobre una superficie firme. Apoya el talón de una mano en el centro del pecho y la otra mano encima.','Comprime fuerte y rápido: de 100 a 120 veces por minuto, hundiendo el pecho unos 5 cm (sin pasar de 6 cm), y deja que suba entre compresiones.','No pares hasta que llegue el equipo de emergencia, la persona reaccione o el DEA te indique analizar.','Si hay un DEA, enciéndelo y sigue sus instrucciones de voz.','Si estás capacitado, alterna 30 compresiones y 2 ventilaciones.','En niños y lactantes la técnica cambia: sigue las instrucciones del operador del 131 y busca un curso certificado.'],no:['No esperes a la ambulancia para empezar.','No pares para buscar el pulso.','No temas hacer daño: comprimir es mejor que no hacer nada.']},
+{ico:'😮',c:'#bae6fd',t:'Atragantamiento',sub:'No puede toser, hablar ni respirar',call:1,steps:['Si puede toser, hablar o respirar, anímalo a seguir tosiendo y no hagas nada más.','Si no puede toser, hablar ni respirar, pide a alguien que llame al 131.','Adulto o niño: inclínalo hacia adelante y dale 5 golpes firmes en la espalda, entre los omóplatos, con el talón de la mano.','Luego haz 5 compresiones abdominales: rodea su cintura, pon un puño sobre el ombligo y tira con fuerza hacia adentro y arriba.','Repite 5 golpes y 5 compresiones hasta que expulse el objeto o quede inconsciente.','Embarazada o si no puedes rodear su abdomen: 5 golpes en la espalda y 5 compresiones en el centro del pecho.','Si queda inconsciente: acuéstalo, llama al 131 y comienza RCP.','Lactante (menos de 1 año): boca abajo sobre tu antebrazo, con la cabeza más baja que el cuerpo, 5 golpes en la espalda; luego boca arriba, 5 compresiones en el pecho con el talón de una mano.'],no:['No metas los dedos a ciegas en la boca.','No golpees la espalda de quien tose con fuerza.','No des compresiones abdominales a un lactante.']},
+{ico:'🩸',c:'#fca5a5',t:'Hemorragia',sub:'Sangrado abundante',call:1,steps:['Llama al 131 si el sangrado es abundante o no se detiene.','Si puedes, usa guantes o una bolsa limpia en la mano.','Presiona firme con un paño limpio directamente sobre la herida y no sueltes.','Si el paño se empapa, pon otro encima sin retirar el primero.','Acuesta a la persona, mantenla abrigada y tranquila.','Si hay un objeto clavado, no lo saques: presiona alrededor y venda sin moverlo.','Torniquete: solo en brazo o pierna con sangrado grave que no cede con presión, y solo si estás capacitado.'],no:['No retires el paño para mirar.','No uses torniquete si no sabes hacerlo.']},
+{ico:'🧠',c:'#e9d5ff',t:'Sospecha de accidente cerebrovascular',sub:'Cara, brazo, habla, tiempo',call:1,steps:['Cara: pídele que sonría. ¿Un lado cae?','Brazos: pídele que levante ambos. ¿Uno baja o está débil?','Habla: pídele repetir una frase. ¿Arrastra las palabras o no se entiende?','Tiempo: si hay cualquiera de estos signos, llama al 131 de inmediato y anota la hora en que empezó.','Acomódalo y quédate a su lado hasta que llegue la ayuda.'],no:['No le des comida, bebida ni medicamentos.','No esperes a que se pase.']},
+{ico:'💔',c:'#fecdd3',t:'Dolor de pecho',sub:'Posible ataque al corazón',call:1,steps:['Llama al 131: no esperes a que se pase.','Haz que se siente y descanse, en una posición cómoda.','Afloja la ropa ajustada.','Si tiene un medicamento indicado por su médico para el corazón, ayúdalo a usarlo como le indicaron.','Si deja de responder y no respira, comienza RCP y pide un DEA.'],no:['No lo dejes solo ni lo hagas caminar.','No le des otros medicamentos, salvo que el operador del 131 te lo indique.']},
+{ico:'⚡',c:'#e9d5ff',t:'Convulsiones',sub:'Qué hacer y cuándo pedir ayuda',call:1,steps:['Mantén la calma y mira la hora para saber cuánto dura.','Despeja el espacio y protege la cabeza con algo blando, como una chaqueta.','Afloja la ropa del cuello.','Cuando termine, acuéstala de lado y quédate con ella hasta que despierte del todo.','Llama al 131 si es la primera vez, dura más de 5 minutos, se repite, ocurrió en el agua, hay herida, le cuesta respirar o está embarazada.'],no:['No la sujetes ni la inmovilices.','No pongas nada en su boca.','No le des agua ni comida hasta que esté despierta.']},
+{ico:'🔥',c:'#fed7aa',t:'Quemaduras',sub:'Calor, líquidos, químicos',call:1,steps:['Aleja a la persona de la fuente de calor. Si la ropa está pegada, no la arranques.','Enfría con agua corriente fresca, no helada, hasta 20 minutos.','Quita anillos y relojes de la zona antes de que se hinche.','Cubre con un paño limpio o film transparente, sin apretar.','Quemadura química: enjuaga con abundante agua durante 20 minutos y retira la ropa afectada.','Llama al 131 si es grande o profunda, en cara, manos, genitales o vías respiratorias, si fue eléctrica o química, o si es un niño o un adulto mayor.'],no:['No uses hielo, mantequilla, pasta de dientes ni cremas caseras.','No revientes las ampollas.']}
+];
+let eduFrom='home';
+function renderGuias(){const h=TOPICS.map((T,i)=>'<button type="button" class="b gu" data-i="'+i+'"><span class="ic" aria-hidden="true" style="background:'+T.c+'">'+T.ico+'</span><span><b>'+esc(T.t)+'</b><small>'+esc(T.sub)+'</small></span></button>').join('');document.querySelectorAll('.gl').forEach(g=>g.innerHTML=h)}
+function openTopic(i){const T=TOPICS[i];eduFrom=!$('done').hidden?'done':!$('lv').hidden?'lv':'home';
+  ['home','done','chat','lv'].forEach(x=>$(x).hidden=true);$('ev').hidden=false;
+  $('evh').innerHTML='<span aria-hidden="true">'+T.ico+'</span> '+esc(T.t);$('evc').hidden=!T.call;
+  $('evs').innerHTML=T.steps.map(x=>'<li>'+esc(x)+'</li>').join('');
+  $('evn').innerHTML=T.no.length?'<h3>Qué no hacer</h3><ul class="t">'+T.no.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'';
+  $('evsrc').textContent=SRC;
+  $('evl').onclick=()=>say(T.t+'. '+T.steps.join(' ')+(T.no.length?' Qué no hacer. '+T.no.join(' '):''));
+  $('evh').focus();window.scrollTo(0,0)}
+function closeTopic(){speechSynthesis&&speechSynthesis.cancel();$('ev').hidden=true;$(eduFrom).hidden=false;$({home:'hh',done:'dh',lv:'lh'}[eduFrom]).focus()}
+// Reemplaza estos enlaces por el material oficial del Minsal/SAMU cuando lo tengas.
+const EDU=[['RCP básica: cuándo llamar al 131 y cómo empezar','https://www.curriculumnacional.cl/614/articles-81336_recurso_pdf.pdf','Actividad del Mineduc'],['Manual de primeros auxilios: RCP y atragantamiento','https://www.ucentral.cl/ucentral/site/docs/20230111/20230111080215/manual_de_salud_abrazando_tu_salud_.pdf','Universidad Central'],['Salud Responde: más información del servicio','https://www.chileatiende.gob.cl/fichas/2467-salud-responde','ChileAtiende']];
 const SYMS=['Persona inconsciente','Dificultad para respirar','Dolor de pecho','Accidente de tránsito','Caída o golpe','Convulsiones','Sangrado importante','Otra emergencia'];
 const KEYS=[[/inconsc|no responde|desmay/,0],[/respirar|ahog|falta de aire/,1],[/pecho|infarto/,2],[/accidente|choque|atropell/,3],[/caida|golpe|fractur/,4],[/convuls/,5],[/sangr|hemorrag/,6]];
 const RED=/inconsc|no responde|no respira|desmay|convuls|sangr|ahog|infarto|atropell/;
 const YN=['Sí','No','No sé'], SKIP='No sé / saltar';
 let S, tickets=[], audit=[], sel=null, track=null, rec=null, timer=null;
 let voice=false,welcomed=false;try{voice=localStorage.getItem('samu-voice')==='1'}catch(e){}
-const HOME_TXT='SAMU Conecta 131, demostración. Para llamar al 131, toca el botón rojo grande. Para pedir ayuda por chat, toca el botón azul que está debajo. Para silenciar la voz, toca el botón oscuro de arriba.';
+const HOME_TXT='SAMU Conecta 131, demostración. Para llamar al 131, toca el botón rojo grande. Para pedir ayuda por chat, toca el botón azul que está debajo. Más abajo hay un botón para aprender primeros auxilios. Para silenciar la voz, toca el botón oscuro de arriba.';
 function say(t){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='es-CL';u.rate=.95;speechSynthesis.speak(u)}
 function setVoice(on,speak){voice=on;$('vo').setAttribute('aria-pressed',on);$('vo').textContent=on?'🔊 Guía por voz activada (tocar para silenciar)':'🔊 Activar guía por voz';try{localStorage.setItem('samu-voice',on?'1':'0')}catch(e){}if(on&&speak)say(HOME_TXT);else if(!on&&window.speechSynthesis)speechSynthesis.cancel()}
 async function transcribe(blob,m){if(!TRANSCRIBE_URL)return;try{const r=await fetch(TRANSCRIBE_URL,{method:'POST',headers:{'Content-Type':blob.type},body:blob}),j=await r.json();if(j.text){m.tr=j.text;bot('Transcripción automática, sin verificar: «'+j.text+'». Si hay un error, escríbelo de nuevo.')}}catch(e){}}
@@ -293,7 +368,7 @@ function startChat(){
   if(rest){bot('Recuperé los datos que ya habías ingresado. Se borran solos a los 30 minutos.')}
   refresh();ask();$('inp').focus();
 }
-function toHome(){clearInterval(timer);timer=null;$('cd').hidden=true;$('chat').hidden=true;$('done').hidden=true;$('home').hidden=false;$('hh').focus()}
+function toHome(){clearInterval(timer);timer=null;$('cd').hidden=true;$('chat').hidden=true;$('done').hidden=true;$('ev').hidden=true;$('lv').hidden=true;$('home').hidden=false;$('hh').focus()}
 
 // ---- Audio ----
 async function mic(){
@@ -332,27 +407,46 @@ function renderDone(){
 
 // ---- Regulador ----
 function log(x){audit.unshift(hhmm()+' · '+x);$('al').innerHTML=audit.map(a=>'<li>'+esc(a)+'</li>').join('')}
+const rk=t=>(t.crit||/^(Posible )?C1/.test(t.prio))?'p1':/^C2/.test(t.prio)?'p2':/^C3/.test(t.prio)?'p3':/^C4/.test(t.prio)?'p4':/^C5/.test(t.prio)?'p5':'p0';
+const RKN={p1:0,p2:1,p3:2,p4:3,p5:4,p0:1.5};
+const fin=t=>/finalizado|Cerrada|Consejo|Derivado/.test(t.status);
+const mins=t=>Math.floor((Date.now()-Date.parse(t.iso))/6e4);
+const pend=t=>!fin(t)&&(t.prio==='Por evaluar'||t.prio==='Posible C1');
+let flt='all';
+const FL=[['all','Todas'],['crit','Críticas'],['new','Por evaluar'],['done','Resueltas']];
 function renderReg(){
-  const now=Date.now(),a=[...tickets].sort((x,y)=>(y.crit-x.crit)||(x.iso<y.iso?-1:1));
-  $('rl').innerHTML=a.length?a.map(t=>'<button class="b item'+(t.crit?' crit':'')+'" data-id="'+esc(t.id)+'" aria-pressed="'+(t.id===sel)+'"><b>'+esc(t.id)+(t.crit?' · CRÍTICO':'')+(t.silent?' · SILENCIOSO':'')+'</b><br>'+esc(t.d.sym||'Motivo por precisar')+' · '+esc([t.d.commune,t.d.addr].filter(Boolean).join(', ')||(t.d.loc?'Solo GPS':'Sin ubicación'))+'<br><small>Esperando '+Math.floor((now-Date.parse(t.iso))/6e4)+' min · '+esc(t.status)+'</small></button>').join(''):'<p>Sin solicitudes. Crea una desde la vista Ciudadano.</p>';
+  const op=tickets.filter(t=>!fin(t));
+  $('kp').innerHTML=[['Abiertas',op.length,''],['Críticas',op.filter(t=>rk(t)==='p1').length,'r1'],['Por evaluar',op.filter(pend).length,''],['Espera máxima',(op.length?Math.max(...op.map(mins)):0)+' min','']].map(k=>'<div class="'+k[2]+'"><b>'+k[1]+'</b>'+k[0]+'</div>').join('');
+  $('fl').innerHTML=FL.map(f=>'<button class="b" data-f="'+f[0]+'" aria-pressed="'+(flt===f[0])+'">'+f[1]+'</button>').join('');
+  const L=tickets.filter(t=>flt==='all'||(flt==='crit'&&rk(t)==='p1'&&!fin(t))||(flt==='new'&&pend(t))||(flt==='done'&&fin(t))).sort((a,b)=>(fin(a)-fin(b))||(RKN[rk(a)]-RKN[rk(b)])||(a.iso<b.iso?-1:1));
+  $('rl').innerHTML=L.length?L.map(t=>{const k=rk(t),m=mins(t),d=t.d,au=t.msgs.filter(x=>x.audio).length,tc=fin(t)?'':m>=10?'x':m>=5?'w':'ok';
+    return '<button class="b tk '+k+'" data-id="'+esc(t.id)+'" aria-pressed="'+(t.id===sel)+'"><span class="h"><b>'+esc(t.id)+'</b><span class="bd '+k+'">'+esc(t.prio)+'</span></span><span class="t1">'+esc(d.sym||'Motivo por precisar')+'</span><span class="l">📍 '+esc([d.commune,d.addr].filter(Boolean).join(', ')||(d.loc?'Solo GPS':'Sin ubicación'))+'</span><span>'+(t.silent?'<span class="tg">🤫 Silencioso</span>':'')+(d.need&&d.need!=='Ninguna'?'<span class="tg">♿ '+esc(d.need)+'</span>':'')+(au?'<span class="tg">🎙 '+au+' audio(s)</span>':'')+(d.here===false?'<span class="tg">Otro lugar</span>':'')+(d.loc?'<span class="tg">GPS ±'+d.loc.acc+' m</span>':'')+'</span><span class="f"><span class="tm '+tc+'">⏱ '+m+' min</span><span>'+esc(t.status)+'</span></span></button>'}).join(''):'<p>No hay solicitudes en este filtro.</p>';
 }
 function renderDetail(){
-  const t=tickets.find(x=>x.id===sel),r=$('rd');if(!t){r.hidden=true;return}
-  const d=t.d,l=d.loc;let w;
+  const t=tickets.find(x=>x.id===sel),r=$('rd');
+  if(!t){r.innerHTML='<p>Selecciona una solicitud de la lista para ver el detalle.</p>';return}
+  const d=t.d,l=d.loc,k=rk(t);let w;
   if(d.here===false)w='La emergencia es en OTRO lugar: el GPS (si existe) es de quien llama, no del paciente.';
   else if(l)w='GPS del dispositivo ±'+l.acc+' m, tomado a las '+new Date(l.ts).toLocaleTimeString('es-CL')+'. Verificar con quien llama.';
   else w='Sin GPS válido: verificar la dirección con quien llama.';
   if(t.silent)w='SILENCIOSO: NO llamar a este número; comunicarse solo por chat. '+w;
-  const au=t.msgs.filter(m=>m.audio).map(m=>'<audio controls src="'+esc(m.audio)+'"></audio>'+(m.tr?'<p><small>Transcripción automática, sin verificar:</small> '+esc(m.tr)+'</p>':'')).join('');
-  r.hidden=false;
-  r.innerHTML='<h2>'+esc(t.id)+'</h2><p>'+esc(d.sym||'Motivo por precisar')+' · Consciente: '+esc(d.cons||'?')+' · Respira: '+esc(d.resp||'?')+'</p><p>Necesidad de comunicación: '+esc(d.need||'no informada')+'<br>Comuna: '+esc(d.commune||'—')+'<br>Lugar: '+esc(d.addr||'—')+'<br>Tel: '+esc(d.phone||'—')+'<br>Notas: '+esc(d.note||'—')+'</p><p><strong>'+esc(w)+'</strong></p>'+(l&&d.here?'<a class="b" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.lat+','+l.lng)+'">Abrir en Google Maps</a>':'')+au+
-  '<details><summary>Conversación completa</summary>'+t.msgs.map(m=>'<p><small>'+esc(m.who==='bot'?'Asistente':'Ciudadano')+' '+esc(m.time)+'</small><br>'+esc(m.text)+'</p>').join('')+'</details>'+
+  const kv=a=>'<dl class="kv">'+a.map(x=>'<dt>'+x[0]+'</dt><dd>'+esc(x[1]||'—')+'</dd>').join('')+'</dl>';
+  const cv=t.msgs.map(m=>({c:m.who==='bot'?'bot':'me',w:m.who==='bot'?'Asistente':'Ciudadano',x:m.text,t:m.time,a:m.audio,tr:m.tr})).concat(t.thread.map(m=>({c:'reg',w:'Regulador',x:m.text,t:m.time})));
+  r.innerHTML=
+  '<div class="h"><h2>'+esc(t.id)+'</h2><span class="bd '+k+'">'+esc(t.prio)+'</span></div>'+
+  '<p><strong>'+esc(d.sym||'Motivo por precisar')+'</strong> · ⏱ '+mins(t)+' min · '+esc(t.status)+'</p>'+
+  '<div class="box'+((t.silent||d.here===false)?' w':'')+'">'+esc(w)+'</div>'+
+  '<div class="sec"><h3>Paciente y comunicación</h3>'+kv([['Consciente',d.cons],['Respira',d.resp],['Comunicación',d.need||'no informada'],['Teléfono',d.phone],['Notas',d.note]])+'</div>'+
+  '<div class="sec"><h3>Ubicación</h3>'+kv([['Comuna',d.commune],['Lugar',d.addr]])+(l&&d.here?'<a class="b" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.lat+','+l.lng)+'">Abrir en Google Maps</a>':'')+'</div>'+
+  '<div class="sec"><h3>Conversación y audios</h3><div class="cv">'+cv.map(m=>'<div class="m '+m.c+'"><small>'+m.w+' · '+esc(m.t)+'</small><p>'+esc(m.x)+'</p>'+(m.a?'<audio controls src="'+esc(m.a)+'"></audio>':'')+(m.tr?'<p><small>Transcripción automática, sin verificar:</small> '+esc(m.tr)+'</p>':'')+'</div>').join('')+'</div></div>'+
+  '<div class="sec"><h3>Decisión del regulador</h3>'+
   '<label for="rm">Mensaje al ciudadano</label><input id="rm" placeholder="Ej: abre la puerta y enciende la luz exterior"><button class="b p" id="rs">Enviar mensaje</button>'+
   '<label for="rp">Prioridad</label><select id="rp"><option>Por evaluar</option><option>Posible C1</option><option>C1 - Riesgo vital</option><option>C2 - Emergencia</option><option>C3 - Urgencia</option><option>C4 - Sin riesgo vital inmediato</option><option>C5 - Sin riesgo vital (APS)</option></select>'+
   '<label for="ro">Resolución del regulador</label><select id="ro"><option>Despachar ambulancia</option><option>Consejo de Enfermería/Médico (sin ambulancia)</option><option>Derivar a APS o SAPU</option></select><div id="cw" hidden><label for="cm">Consejo para el ciudadano</label><textarea id="cm" rows="3" placeholder="Indicaciones claras, signos de alarma y cuándo volver a llamar"></textarea></div>'+
-  '<label for="rt">Estado</label><select id="rt"><option>Solicitud recibida</option><option>En evaluación por el Centro Regulador</option><option>Ambulancia asignada</option><option>Ambulancia en desplazamiento</option><option>Atención en desarrollo</option><option>Procedimiento finalizado</option><option>Cerrada sin despacho</option><option>Consejo de Enfermería/Médico entregado (sin ambulancia)</option><option>Derivado a APS o SAPU</option></select><button class="b p" id="rv">Guardar evaluación</button>';
-  $('rp').value=t.prio;$('rt').value=t.status;$('ro').value=t.out||'Despachar ambulancia';$('cm').value=t.adv||'';$('cw').hidden=!(t.out||'').startsWith('Consejo');$('ro').onchange=()=>{$('cw').hidden=!$('ro').value.startsWith('Consejo')};
-  $('rs').onclick=()=>{const v=$('rm').value.trim();if(!v)return;t.thread.push({text:v,time:hhmm()});log('Mensaje a '+t.id+': '+v);if(track===t)renderDone();$('rm').value='';toast('Mensaje enviado')};
+  '<label for="rt">Estado</label><select id="rt"><option>Solicitud recibida</option><option>En evaluación por el Centro Regulador</option><option>Ambulancia asignada</option><option>Ambulancia en desplazamiento</option><option>Atención en desarrollo</option><option>Procedimiento finalizado</option><option>Cerrada sin despacho</option><option>Consejo de Enfermería/Médico entregado (sin ambulancia)</option><option>Derivado a APS o SAPU</option></select><button class="b p" id="rv">Guardar evaluación</button></div>';
+  $('rp').value=t.prio;$('rt').value=t.status;$('ro').value=t.out||'Despachar ambulancia';$('cm').value=t.adv||'';$('cw').hidden=!(t.out||'').startsWith('Consejo');
+  $('ro').onchange=()=>{$('cw').hidden=!$('ro').value.startsWith('Consejo')};
+  $('rs').onclick=()=>{const v=$('rm').value.trim();if(!v)return;t.thread.push({text:v,time:hhmm()});log('Mensaje a '+t.id+': '+v);if(track===t)renderDone();renderDetail();toast('Mensaje enviado')};
   $('rv').onclick=()=>{const o=$('ro').value;let st=$('rt').value;
     if(o.startsWith('Consejo')){const a=$('cm').value.trim();if(!a)return toast('Escribe el consejo para el ciudadano.');
       if(t.adv!==a){t.adv=a;t.thread.push({text:'Consejo de Enfermería/Médico: '+a+' Si la situación empeora, llama al 131.',time:hhmm()})}
@@ -361,12 +455,17 @@ function renderDetail(){
     t.prio=$('rp').value;t.out=o;t.status=st;log(t.id+' → '+t.prio+' / '+o+' / '+st);if(track===t)renderDone();renderReg();renderDetail();toast('Guardado')};
 }
 function view(v){
-  const c=v==='c';$('vc').hidden=!c;$('vr').hidden=c;$('tc').setAttribute('aria-pressed',c);$('tr').setAttribute('aria-pressed',!c);
+  const c=v==='c';$('main').classList.toggle('wide',!c);$('vc').hidden=!c;$('vr').hidden=c;$('tc').setAttribute('aria-pressed',c);$('tr').setAttribute('aria-pressed',!c);
   if(!c){renderReg();renderDetail();$('rh').focus()}
 }
 function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3500)}
 
 // ---- Eventos ----
+$('edu').innerHTML=EDU.map(e=>'<a href="'+esc(e[1])+'" target="_blank" rel="noopener noreferrer">'+esc(e[0])+'<small>'+esc(e[2])+' · se abre en una pestaña nueva</small></a>').join('');
+renderGuias();$('evb').onclick=closeTopic;$('lsrc').textContent=SRC;
+$('learn').onclick=()=>{$('home').hidden=true;$('lv').hidden=false;$('lh').focus();window.scrollTo(0,0)};
+$('lb').onclick=()=>{$('lv').hidden=true;$('home').hidden=false;$('hh').focus()};
+document.addEventListener('click',e=>{const b=e.target.closest('.gu');if(b)openTopic(+b.dataset.i)});
 $('go').onclick=startChat;
 $('wor').onclick=()=>{if(!track)return;track.crit=true;track.prio='Posible C1';track.status='Reevaluar: el ciudadano informa que empeoró';log(track.id+' informa empeoramiento');renderDone();toast('Aviso enviado al regulador. Llama al 131 ahora.')};
 $('vo').onclick=()=>setVoice(!voice,true);$('ear').onclick=()=>say(HOME_TXT);setVoice(voice,false);
@@ -374,6 +473,7 @@ $('vo').onclick=()=>setVoice(!voice,true);$('ear').onclick=()=>say(HOME_TXT);set
 $('f').onsubmit=e=>{e.preventDefault();const v=$('inp').value.trim();if(v){$('inp').value='';handle(v)}};
 $('mic').onclick=mic;$('dic').onclick=dictate;
 $('sil').onclick=()=>{S.silent=true;S.crit=true;setVoice(false,false);bot('Modo silencioso: no se usará voz. Se marcará tu solicitud para que el regulador NO te llame y te escriba solo por este chat. Cuando sea seguro, llama al 131.')};$('sendbtn').onclick=startSend;$('cancel').onclick=cancelSend;
+$('fl').onclick=e=>{const b=e.target.closest('[data-f]');if(b){flt=b.dataset.f;renderReg()}};
 $('tc').onclick=()=>view('c');$('tr').onclick=()=>view('r');
 $('rl').onclick=e=>{const b=e.target.closest('[data-id]');if(b){sel=b.dataset.id;renderReg();renderDetail()}};
 let fs=18;const setFs=n=>{fs=Math.max(16,Math.min(28,n));document.documentElement.style.fontSize=fs+'px'};
