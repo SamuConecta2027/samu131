@@ -12,7 +12,23 @@
 body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .demo{background:#fff3cd;color:#523800;font-weight:700;font-size:.8rem;text-align:center;padding:.5rem}
 header{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between;padding:.6rem 1rem;background:#0D233A;color:#fff}
-header h1{font-size:1rem;margin:0}
+header h1{font-size:1rem;margin:0;letter-spacing:.02em}
+header{box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.brand{display:flex;gap:.6rem;align-items:center}.brand small{display:block;font-size:.72rem;opacity:.75}
+.logo{width:36px;height:36px;border-radius:10px;background:#D32F2F;display:grid;place-items:center;font-size:1.15rem;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.skip{position:absolute;left:-9999px}.skip:focus{left:.5rem;top:.5rem;z-index:9;background:#fff;color:#000;padding:.6rem;border-radius:8px}
+main .card{border-radius:22px;box-shadow:0 8px 24px rgba(15,23,42,.12)}
+.hero .c{text-align:center}.hero h2{font-size:1.9rem;font-weight:900;color:var(--fg)}
+.pill{display:inline-block;padding:.2rem .75rem;border:1px solid var(--red);border-radius:99px;color:var(--red);font-weight:800;font-size:.72rem}
+.assist{background:var(--bot);border:2px solid var(--blue);border-radius:16px;padding:.8rem;margin:.9rem 0}
+.assist .row{display:flex;gap:.6rem;justify-content:space-between;align-items:flex-start}
+.assist h3{margin:.1rem 0;font-size:1.05rem}.assist p{margin:.2rem 0 0;font-size:.85rem}.k{font-weight:800;color:var(--blue);font-size:.78rem}
+main .ear{min-width:48px;background:#0D233A;color:#fff;border-color:#0D233A}
+main .big{font-size:1.3rem;box-shadow:0 6px 16px rgba(0,0,0,.2)}
+main .vo{width:100%;margin-bottom:.8rem;background:#0D233A;color:#fff;border-color:#facc15}
+main .vo[aria-pressed=true]{background:var(--green)}
+#opts.sy .b{flex:1 1 45%;justify-content:flex-start;gap:.7rem;text-align:left;min-height:60px}
+.ic{width:2.3rem;height:2.3rem;border-radius:10px;display:grid;place-items:center;font-size:1.25rem;flex:none}
 header div{display:flex;gap:.4rem;flex-wrap:wrap}
 main{max-width:42rem;margin:0 auto;padding:1rem}
 .b{min-height:48px;padding:.6rem 1rem;border-radius:12px;border:2px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
@@ -52,8 +68,9 @@ ul.t{padding-left:1.1rem;margin:.3rem 0}
 </head>
 <body>
 <div class="demo" role="note">DEMO EDUCATIVA · No conectada al SAMU · No envía ambulancias · Usa solo datos ficticios. En una emergencia real llama al 131.</div>
+<a class="skip" href="#main">Ir al contenido principal</a>
 <header>
-  <h1>Ayuda por chat</h1>
+  <div class="brand"><span class="logo" aria-hidden="true">🚑</span><div><h1>SAMU CONECTA 131</h1><small>Biobío · Emergencias</small></div></div>
   <div>
     <button class="b" id="tc" aria-pressed="true">Ciudadano</button>
     <button class="b" id="tr" aria-pressed="false">Regulador</button>
@@ -62,15 +79,19 @@ ul.t{padding-left:1.1rem;margin:.3rem 0}
     <button class="b" id="ct" aria-pressed="false">Contraste</button>
   </div>
 </header>
-<main id="main">
-
+<main id="main" tabindex="-1">
+<button class="b vo" id="vo" aria-pressed="false">🔊 Activar guía por voz</button>
 <section id="vc">
-  <div id="home" class="card">
-    <h2 id="hh" tabindex="-1">¿Necesitas una ambulancia?</h2>
-    <p>Si puedes hablar, llamar es lo más rápido.</p>
-    <a class="b r big" href="tel:131">Llamar al 131</a>
-    <p>Si no puedes hablar o escuchar, te guiamos con preguntas simples, una a la vez.</p>
-    <button class="b p big" id="go">Pedir ayuda por chat</button>
+  <div id="home" class="card hero">
+    <div class="c"><span class="pill">Emergencia prehospitalaria</span>
+    <h2 id="hh" tabindex="-1">SAMU Conecta 131</h2>
+    <p>Pide asistencia médica de urgencia compartiendo tu ubicación con el Centro Regulador.</p></div>
+    <div class="assist" role="region" aria-label="Cómo prefieres comunicarte">
+      <div class="row"><div><span class="k">Acceso asistido</span><h3>¿Cómo prefieres comunicarte?</h3><p>Llama si puedes hablar. Si no, escribe o graba un audio. No necesitas declarar una discapacidad.</p></div>
+      <button class="b ear" id="ear" aria-label="Escuchar las opciones en voz alta">🔊</button></div>
+    </div>
+    <a class="b r big" href="tel:131"><span aria-hidden="true">📞&nbsp;</span>Llamar al 131</a>
+    <button class="b p big" id="go"><span aria-hidden="true">💬&nbsp;</span>Pedir ayuda por chat</button>
   </div>
 
   <section id="chat" class="card" hidden aria-labelledby="chh">
@@ -87,7 +108,6 @@ ul.t{padding-left:1.1rem;margin:.3rem 0}
     <div id="chips" aria-label="Datos reunidos. Toca uno para corregirlo"></div>
     <button id="sendbtn" class="b r big" disabled>Enviar solicitud ahora</button>
     <div id="cd" class="warn" hidden><span id="cdm" role="status"></span> <span aria-hidden="true" id="n"></span> <button class="b" id="cancel">Cancelar envío</button></div>
-    <label><input type="checkbox" id="tts"> Leer mensajes en voz alta (no la uses si ya tienes lector de pantalla)</label>
   </section>
 
   <section id="done" class="card" hidden aria-labelledby="dh">
@@ -124,6 +144,11 @@ const KEYS=[[/inconsc|no responde|desmay/,0],[/respirar|ahog|falta de aire/,1],[
 const RED=/inconsc|no responde|no respira|desmay|convuls|sangr|ahog|infarto|atropell/;
 const YN=['Sí','No','No sé'], SKIP='No sé / saltar';
 let S, tickets=[], audit=[], sel=null, track=null, rec=null, timer=null;
+let voice=false,welcomed=false;try{voice=localStorage.getItem('samu-voice')==='1'}catch(e){}
+const HOME_TXT='SAMU Conecta 131, demostración. Para llamar al 131, toca el botón rojo grande. Para pedir ayuda por chat, toca el botón azul que está debajo. Para silenciar la voz, toca el botón oscuro de arriba.';
+function say(t){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='es-CL';u.rate=.95;speechSynthesis.speak(u)}
+function setVoice(on,speak){voice=on;$('vo').setAttribute('aria-pressed',on);$('vo').textContent=on?'🔊 Guía por voz activada (tocar para silenciar)':'🔊 Activar guía por voz';try{localStorage.setItem('samu-voice',on?'1':'0')}catch(e){}if(on&&speak)say(HOME_TXT);else if(!on&&window.speechSynthesis)speechSynthesis.cancel()}
+function chooseSym(){bot('Elige el motivo de la consulta.');S.skip.sym=false;renderOpts(ST.find(s=>s.k==='sym'))}
 const blank=()=>({d:{here:null,addr:'',phone:'',sym:'',cons:'',resp:'',note:'',loc:null},skip:{},crit:false,msgs:[],audios:[],edit:null});
 
 // Preguntas: primero ubicación y teléfono (si se corta la conexión, lo esencial ya está).
@@ -147,7 +172,7 @@ function add(who,text,audio){
   const e=document.createElement('div');e.className='m '+who;
   e.innerHTML='<small>'+(who==='bot'?'Asistente':'Tú')+' · '+esc(m.time)+'</small><p>'+esc(text)+'</p>'+(audio?'<audio controls src="'+esc(audio)+'"></audio>':'');
   $('log').appendChild(e);$('log').scrollTop=1e6;
-  if(who==='bot'&&$('tts').checked&&window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='es-CL';speechSynthesis.speak(u)}
+  if(who==='bot'&&voice)say(text);
 }
 const bot=t=>add('bot',t), me=(t,a)=>add('me',t,a);
 function flag(){S.crit=true;$('alert').hidden=false}
@@ -156,10 +181,14 @@ function triage(t){
   if(!S.d.sym)for(const[r,i]of KEYS)if(r.test(n)){S.d.sym=SYMS[i];break}
   if(RED.test(n))flag();
 }
+const IC=['😵','🫁','💔','🚗','🤕','⚡','🩸','🩺'],CL=['#fecaca','#bae6fd','#fecdd3','#fde68a','#fed7aa','#e9d5ff','#fca5a5','#bfdbfe'];
 function renderOpts(s){
-  const o=$('opts');o.replaceChildren();if(!s)return;
+  const o=$('opts');o.replaceChildren();o.className=s&&s.k==='sym'?'sy':'';if(!s)return;
   const L=s.o(S.d).concat(s.noskip?[]:[SKIP]);
-  L.forEach(v=>{const b=document.createElement('button');b.type='button';b.className='b'+(v===SKIP?'':' p');b.textContent=v;b.onclick=()=>pick(s,v);o.append(b)});
+  L.forEach(v=>{const b=document.createElement('button'),i=SYMS.indexOf(v);b.type='button';
+    if(s.k==='sym'&&i>=0){b.className='b';b.innerHTML='<span class="ic" aria-hidden="true" style="background:'+CL[i]+'">'+IC[i]+'</span><span>'+esc(v)+'</span>'}
+    else{b.className='b'+(v===SKIP?'':' p');b.textContent=v}
+    b.onclick=()=>pick(s,v);o.append(b)});
 }
 function ask(prefix){
   const s=next();
@@ -205,11 +234,11 @@ function locate(){
 }
 function refresh(){
   const d=S.d,c=$('chips');c.replaceChildren();
-  const mk=(k,l,v)=>{const b=document.createElement('button');b.type='button';b.className='b';b.textContent=l+': '+v+' (cambiar)';b.onclick=()=>{
-    if(k==='sym'){d.sym='';S.skip.sym=false;ask()}else{S.edit=k;bot(k==='phone'?'Escribe el teléfono correcto.':'Escribe la dirección correcta.')}};c.append(b)};
+  const mk=(k,l,v)=>{const b=document.createElement('button');b.type='button';b.className='b';b.textContent=l+': '+v+(v==='por indicar'?' · tocar para elegir':' (cambiar)');b.onclick=()=>{
+    if(k==='sym')chooseSym();else{S.edit=k;bot(k==='phone'?'Escribe el teléfono correcto.':'Escribe la dirección correcta.')}};c.append(b)};
   if(d.loc||d.addr)mk('addr','Lugar',(d.addr||'')+(d.loc?(d.addr?' · ':'')+'GPS ±'+d.loc.acc+' m':''));
   if(d.phone)mk('phone','Teléfono',d.phone);
-  if(d.sym)mk('sym','Motivo',d.sym);
+  mk('sym','Motivo',d.sym||'por indicar');
   $('sendbtn').disabled=!(d.loc||d.addr||d.phone);
 }
 function save(){try{localStorage.setItem('samu-draft',JSON.stringify({ts:Date.now(),d:S.d,skip:S.skip}))}catch(e){}}
@@ -287,7 +316,9 @@ function view(v){
 function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3500)}
 
 // ---- Eventos ----
-$('go').onclick=startChat;$('back').onclick=toHome;$('home2').onclick=toHome;
+$('go').onclick=startChat;
+$('vo').onclick=()=>setVoice(!voice,true);$('ear').onclick=()=>say(HOME_TXT);setVoice(voice,false);
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{if(voice&&!welcomed&&!$('home').hidden){welcomed=true;say(HOME_TXT)}},{once:true}));$('back').onclick=toHome;$('home2').onclick=toHome;
 $('f').onsubmit=e=>{e.preventDefault();const v=$('inp').value.trim();if(v){$('inp').value='';handle(v)}};
 $('mic').onclick=mic;$('sendbtn').onclick=startSend;$('cancel').onclick=cancelSend;
 $('tc').onclick=()=>view('c');$('tr').onclick=()=>view('r');
