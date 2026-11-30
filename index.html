@@ -76,6 +76,7 @@ main .p.big{background:linear-gradient(180deg,#2a74cf,#17509a);color:#fff}
 .prog{height:6px;background:var(--bd);margin:0 -1rem .9rem}.prog i{display:block;height:100%;width:0;background:var(--green);transition:width .3s}
 .m{box-shadow:0 1px 3px rgba(0,0,0,.12)}.m.bot{border:1px solid var(--bd)}
 #opts .b{box-shadow:0 2px 6px rgba(0,0,0,.12)}#opts.sy .b{border-radius:14px}#chips .b{border-radius:99px}
+#cm{width:100%;font:inherit;padding:.5rem;border-radius:10px;border:2px solid var(--bd);background:var(--card);color:var(--fg)}
 #sil{width:100%;margin-top:.6rem;border-color:var(--red);color:var(--red)}
 footer{max-width:42rem;margin:0 auto;padding:1rem;text-align:center;font-size:.85rem;opacity:.85}footer b{font-size:1.05rem}
 :root[data-theme=contrast] header,:root[data-theme=contrast] .top{background:#000}
@@ -138,6 +139,7 @@ footer{max-width:42rem;margin:0 auto;padding:1rem;text-align:center;font-size:.8
     <ul class="t"><li>Mantén tu teléfono libre y con sonido.</li><li>Si la persona empeora o nadie te contacta en 5 minutos, llama al 131.</li><li>No muevas a la persona si sospechas golpe en cuello o espalda.</li></ul>
     <h3>Mensajes del regulador</h3>
     <div id="dth" aria-live="polite"></div>
+    <button class="b r big" id="wor">La situación empeoró</button>
     <a class="b r big" href="tel:131">Llamar al 131</a>
     <button class="b big" id="home2">Volver al inicio</button>
   </section>
@@ -161,6 +163,8 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const hhmm=()=>new Date().toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+const COM={'Concepción':['Concepción','Talcahuano','Hualpén','Penco','Tomé','Florida','Hualqui','Chiguayante','San Pedro de la Paz','Coronel','Lota','Santa Juana'],'Arauco':['Arauco','Curanilahue','Lebu','Los Álamos','Cañete','Contulmo','Tirúa']};
+const findCom=t=>{const n=norm(t);return Object.values(COM).flat().find(c=>new RegExp('\\b'+norm(c)+'\\b').test(n))};
 const SYMS=['Persona inconsciente','Dificultad para respirar','Dolor de pecho','Accidente de tránsito','Caída o golpe','Convulsiones','Sangrado importante','Otra emergencia'];
 const KEYS=[[/inconsc|no responde|desmay/,0],[/respirar|ahog|falta de aire/,1],[/pecho|infarto/,2],[/accidente|choque|atropell/,3],[/caida|golpe|fractur/,4],[/convuls/,5],[/sangr|hemorrag/,6]];
 const RED=/inconsc|no responde|no respira|desmay|convuls|sangr|ahog|infarto|atropell/;
@@ -181,13 +185,14 @@ function dictate(){const R=window.SpeechRecognition||window.webkitSpeechRecognit
   dic.onend=()=>{dic=null;b.setAttribute('aria-pressed','false');b.textContent='Dictar';if($('inp').value)bot('Revisa el texto y toca Enviar. El dictado puede equivocarse.')};
   b.setAttribute('aria-pressed','true');b.textContent='Detener dictado';dic.start()}
 function chooseSym(){bot('Elige el motivo de la consulta.');S.skip.sym=false;renderOpts(ST.find(s=>s.k==='sym'))}
-const blank=()=>({d:{here:null,addr:'',phone:'',sym:'',cons:'',resp:'',note:'',need:'',loc:null},skip:{},crit:false,silent:false,msgs:[],audios:[],edit:null});
+const blank=()=>({d:{here:null,addr:'',phone:'',sym:'',cons:'',resp:'',note:'',need:'',commune:'',loc:null},skip:{},crit:false,silent:false,msgs:[],audios:[],edit:null});
 
 // Preguntas: primero ubicación y teléfono (si se corta la conexión, lo esencial ya está).
 const ST=[
  {k:'sym',q:()=>'Hola. Te haré pocas preguntas, una por una. Primero: ¿cuál es el motivo de la consulta? Elige una opción o cuéntalo con tus palabras.',o:()=>SYMS,set:(v,d)=>d.sym=v,done:d=>!!d.sym},
  {k:'here',q:()=>'¿La persona que necesita ayuda está donde tú estás?',o:()=>['Sí, estoy con ella','No, está en otro lugar'],set:(v,d)=>d.here=v.startsWith('Sí'),done:d=>d.here!==null,noskip:1},
- {k:'loc',q:d=>d.here?'¿Dónde están? Comparte tu ubicación o escribe comuna, calle y número.':'¿Dónde está la persona? Escribe comuna, calle y número, o una referencia.',o:d=>d.here?['Compartir mi ubicación']:[],set:(v,d)=>d.addr=v,done:d=>!!(d.loc||d.addr)},
+ {k:'commune',q:()=>'Como la persona está en otro lugar, elige la comuna (provincias de Concepción y de Arauco).',o:()=>[],set:(v,d)=>d.commune=v,done:d=>d.here!==false||!!d.commune},
+ {k:'loc',q:d=>d.here?'¿Dónde están? Comparte tu ubicación o escribe comuna, calle y número.':'Ya tengo la comuna. Escribe calle y número, o una referencia (por ejemplo: frente a la plaza).',o:d=>d.here?['Compartir mi ubicación']:[],set:(v,d)=>d.addr=v,done:d=>d.here===false?!!d.addr:!!(d.loc||d.addr)},
  {k:'phone',q:()=>'¿Cuál es un teléfono celular para llamarte? Ejemplo: 9 8765 4321.',o:()=>[],set:(v,d)=>d.phone=v,done:d=>!!d.phone},
  {k:'need',q:()=>'¿Necesitas una forma especial de comunicación? Así el regulador sabrá cómo hablarte.',o:()=>['Soy sordo/a o con poca audición','No puedo hablar','Ceguera o baja visión','Discapacidad intelectual o cognitiva','Movilidad reducida','Ninguna'],set:(v,d)=>d.need=v,done:d=>!!d.need},
  {k:'cons',q:()=>'¿La persona está consciente? Es decir, ¿responde cuando le hablas?',o:()=>YN,set:(v,d)=>d.cons=v,done:d=>!!d.cons},
@@ -217,6 +222,9 @@ function triage(t){
 const IC=['😵','🫁','💔','🚗','🤕','⚡','🩸','🩺'],CL=['#fecaca','#bae6fd','#fecdd3','#fde68a','#fed7aa','#e9d5ff','#fca5a5','#bfdbfe'];
 function renderOpts(s){
   const o=$('opts');o.replaceChildren();o.className=s&&s.k==='sym'?'sy':'';if(!s)return;
+  if(s.k==='commune'){const sel=document.createElement('select'),b=document.createElement('button');sel.setAttribute('aria-label','Comuna');
+    sel.innerHTML='<option value="">Elige la comuna…</option>'+Object.entries(COM).map(([p,l])=>'<optgroup label="Provincia de '+p+'">'+l.map(c=>'<option>'+c+'</option>').join('')+'</optgroup>').join('');
+    b.type='button';b.className='b p';b.textContent='Confirmar comuna';b.onclick=()=>{if(!sel.value)return toast('Elige una comuna.');pick(s,sel.value)};o.append(sel,b)}
   const L=s.o(S.d).concat(s.noskip?[]:[SKIP]);
   L.forEach(v=>{const b=document.createElement('button'),i=SYMS.indexOf(v);b.type='button';
     if(s.k==='sym'&&i>=0){b.className='b';b.innerHTML='<span class="ic" aria-hidden="true" style="background:'+CL[i]+'">'+IC[i]+'</span><span>'+esc(v)+'</span>'}
@@ -241,7 +249,7 @@ function pick(s,v){
 function handle(t){
   me(t);
   if(S.edit){const k=S.edit;S.edit=null;if(k==='phone'){const p=cleanPhone(t);if(p)S.d.phone=p;else{S.edit='phone';bot('No pude leer el número. Escríbelo con 9 dígitos.');return}}else S.d[k]=t;bot('Listo, corregido.');return after()}
-  triage(t);
+  triage(t);const cm=findCom(t);if(cm)S.d.commune=cm;
   const p=cleanPhone(t);if(p)S.d.phone=p;
   const s=next();let ok=true;
   if(s){
@@ -250,6 +258,7 @@ function handle(t){
     else if(s.k==='phone'){if(!p){ok=false;return bot('No pude leer el número. Escríbelo con 9 dígitos, por ejemplo 9 8765 4321.')}}
     else if(s.k==='sym'){if(!S.d.sym){S.d.sym='Otra emergencia';S.d.note=(S.d.note+' '+t).trim()}}
     else if(s.k==='cons'||s.k==='resp'){const y=parseYN(t);if(y)S.d[s.k]=y;else{S.d.note=(S.d.note+' '+t).trim();ok=false}}
+    else if(s.k==='commune'){if(!cm)ok=false}
     else if(s.k==='need'){S.d.need=t}
     else if(s.k==='note'){S.d.note=(S.d.note+' '+t).trim();S.skip.note=true}
   }
@@ -271,7 +280,7 @@ function refresh(){
   $('pg').style.width=Math.round(['sym','here','loc','phone','need','cons'].filter(k=>ST.find(x=>x.k===k).done(d)||S.skip[k]).length/6*100)+'%';
   const mk=(k,l,v)=>{const b=document.createElement('button');b.type='button';b.className='b';b.textContent=l+': '+v+(v==='por indicar'?' · tocar para elegir':' (cambiar)');b.onclick=()=>{
     if(k==='sym')chooseSym();else{S.edit=k;bot(k==='phone'?'Escribe el teléfono correcto.':'Escribe la dirección correcta.')}};c.append(b)};
-  if(d.loc||d.addr)mk('addr','Lugar',(d.addr||'')+(d.loc?(d.addr?' · ':'')+'GPS ±'+d.loc.acc+' m':''));
+  if(d.loc||d.addr||d.commune)mk('addr','Lugar',[d.commune,d.addr,d.loc?'GPS ±'+d.loc.acc+' m':''].filter(Boolean).join(' · '));
   if(d.phone)mk('phone','Teléfono',d.phone);
   mk('sym','Motivo',d.sym||'por indicar');
   $('sendbtn').disabled=!(d.loc||d.addr||d.phone);
@@ -325,7 +334,7 @@ function renderDone(){
 function log(x){audit.unshift(hhmm()+' · '+x);$('al').innerHTML=audit.map(a=>'<li>'+esc(a)+'</li>').join('')}
 function renderReg(){
   const now=Date.now(),a=[...tickets].sort((x,y)=>(y.crit-x.crit)||(x.iso<y.iso?-1:1));
-  $('rl').innerHTML=a.length?a.map(t=>'<button class="b item'+(t.crit?' crit':'')+'" data-id="'+esc(t.id)+'" aria-pressed="'+(t.id===sel)+'"><b>'+esc(t.id)+(t.crit?' · CRÍTICO':'')+(t.silent?' · SILENCIOSO':'')+'</b><br>'+esc(t.d.sym||'Motivo por precisar')+' · '+esc(t.d.addr||(t.d.loc?'Solo GPS':'Sin ubicación'))+'<br><small>Esperando '+Math.floor((now-Date.parse(t.iso))/6e4)+' min · '+esc(t.status)+'</small></button>').join(''):'<p>Sin solicitudes. Crea una desde la vista Ciudadano.</p>';
+  $('rl').innerHTML=a.length?a.map(t=>'<button class="b item'+(t.crit?' crit':'')+'" data-id="'+esc(t.id)+'" aria-pressed="'+(t.id===sel)+'"><b>'+esc(t.id)+(t.crit?' · CRÍTICO':'')+(t.silent?' · SILENCIOSO':'')+'</b><br>'+esc(t.d.sym||'Motivo por precisar')+' · '+esc([t.d.commune,t.d.addr].filter(Boolean).join(', ')||(t.d.loc?'Solo GPS':'Sin ubicación'))+'<br><small>Esperando '+Math.floor((now-Date.parse(t.iso))/6e4)+' min · '+esc(t.status)+'</small></button>').join(''):'<p>Sin solicitudes. Crea una desde la vista Ciudadano.</p>';
 }
 function renderDetail(){
   const t=tickets.find(x=>x.id===sel),r=$('rd');if(!t){r.hidden=true;return}
@@ -336,14 +345,20 @@ function renderDetail(){
   if(t.silent)w='SILENCIOSO: NO llamar a este número; comunicarse solo por chat. '+w;
   const au=t.msgs.filter(m=>m.audio).map(m=>'<audio controls src="'+esc(m.audio)+'"></audio>'+(m.tr?'<p><small>Transcripción automática, sin verificar:</small> '+esc(m.tr)+'</p>':'')).join('');
   r.hidden=false;
-  r.innerHTML='<h2>'+esc(t.id)+'</h2><p>'+esc(d.sym||'Motivo por precisar')+' · Consciente: '+esc(d.cons||'?')+' · Respira: '+esc(d.resp||'?')+'</p><p>Necesidad de comunicación: '+esc(d.need||'no informada')+'<br>Lugar: '+esc(d.addr||'—')+'<br>Tel: '+esc(d.phone||'—')+'<br>Notas: '+esc(d.note||'—')+'</p><p><strong>'+esc(w)+'</strong></p>'+(l&&d.here?'<a class="b" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.lat+','+l.lng)+'">Abrir en Google Maps</a>':'')+au+
+  r.innerHTML='<h2>'+esc(t.id)+'</h2><p>'+esc(d.sym||'Motivo por precisar')+' · Consciente: '+esc(d.cons||'?')+' · Respira: '+esc(d.resp||'?')+'</p><p>Necesidad de comunicación: '+esc(d.need||'no informada')+'<br>Comuna: '+esc(d.commune||'—')+'<br>Lugar: '+esc(d.addr||'—')+'<br>Tel: '+esc(d.phone||'—')+'<br>Notas: '+esc(d.note||'—')+'</p><p><strong>'+esc(w)+'</strong></p>'+(l&&d.here?'<a class="b" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.lat+','+l.lng)+'">Abrir en Google Maps</a>':'')+au+
   '<details><summary>Conversación completa</summary>'+t.msgs.map(m=>'<p><small>'+esc(m.who==='bot'?'Asistente':'Ciudadano')+' '+esc(m.time)+'</small><br>'+esc(m.text)+'</p>').join('')+'</details>'+
   '<label for="rm">Mensaje al ciudadano</label><input id="rm" placeholder="Ej: abre la puerta y enciende la luz exterior"><button class="b p" id="rs">Enviar mensaje</button>'+
-  '<label for="rp">Prioridad</label><select id="rp"><option>Por evaluar</option><option>Posible C1</option><option>C1 - Riesgo vital</option><option>C2 - Urgencia</option><option>C3 - No vital</option></select>'+
-  '<label for="rt">Estado</label><select id="rt"><option>Solicitud recibida</option><option>En evaluación por el Centro Regulador</option><option>Ambulancia asignada</option><option>Ambulancia en desplazamiento</option><option>Atención en desarrollo</option><option>Procedimiento finalizado</option><option>Cerrada sin despacho</option></select><button class="b p" id="rv">Guardar evaluación</button>';
-  $('rp').value=t.prio;$('rt').value=t.status;
+  '<label for="rp">Prioridad</label><select id="rp"><option>Por evaluar</option><option>Posible C1</option><option>C1 - Riesgo vital</option><option>C2 - Emergencia</option><option>C3 - Urgencia</option><option>C4 - Sin riesgo vital inmediato</option><option>C5 - Sin riesgo vital (APS)</option></select>'+
+  '<label for="ro">Resolución del regulador</label><select id="ro"><option>Despachar ambulancia</option><option>Consejo de Enfermería/Médico (sin ambulancia)</option><option>Derivar a APS o SAPU</option></select><div id="cw" hidden><label for="cm">Consejo para el ciudadano</label><textarea id="cm" rows="3" placeholder="Indicaciones claras, signos de alarma y cuándo volver a llamar"></textarea></div>'+
+  '<label for="rt">Estado</label><select id="rt"><option>Solicitud recibida</option><option>En evaluación por el Centro Regulador</option><option>Ambulancia asignada</option><option>Ambulancia en desplazamiento</option><option>Atención en desarrollo</option><option>Procedimiento finalizado</option><option>Cerrada sin despacho</option><option>Consejo de Enfermería/Médico entregado (sin ambulancia)</option><option>Derivado a APS o SAPU</option></select><button class="b p" id="rv">Guardar evaluación</button>';
+  $('rp').value=t.prio;$('rt').value=t.status;$('ro').value=t.out||'Despachar ambulancia';$('cm').value=t.adv||'';$('cw').hidden=!(t.out||'').startsWith('Consejo');$('ro').onchange=()=>{$('cw').hidden=!$('ro').value.startsWith('Consejo')};
   $('rs').onclick=()=>{const v=$('rm').value.trim();if(!v)return;t.thread.push({text:v,time:hhmm()});log('Mensaje a '+t.id+': '+v);if(track===t)renderDone();$('rm').value='';toast('Mensaje enviado')};
-  $('rv').onclick=()=>{t.prio=$('rp').value;t.status=$('rt').value;log(t.id+' → '+t.prio+' / '+t.status);if(track===t)renderDone();renderReg();toast('Guardado')};
+  $('rv').onclick=()=>{const o=$('ro').value;let st=$('rt').value;
+    if(o.startsWith('Consejo')){const a=$('cm').value.trim();if(!a)return toast('Escribe el consejo para el ciudadano.');
+      if(t.adv!==a){t.adv=a;t.thread.push({text:'Consejo de Enfermería/Médico: '+a+' Si la situación empeora, llama al 131.',time:hhmm()})}
+      st='Consejo de Enfermería/Médico entregado (sin ambulancia)'}
+    else if(o.startsWith('Derivar'))st='Derivado a APS o SAPU';
+    t.prio=$('rp').value;t.out=o;t.status=st;log(t.id+' → '+t.prio+' / '+o+' / '+st);if(track===t)renderDone();renderReg();renderDetail();toast('Guardado')};
 }
 function view(v){
   const c=v==='c';$('vc').hidden=!c;$('vr').hidden=c;$('tc').setAttribute('aria-pressed',c);$('tr').setAttribute('aria-pressed',!c);
@@ -353,6 +368,7 @@ function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout
 
 // ---- Eventos ----
 $('go').onclick=startChat;
+$('wor').onclick=()=>{if(!track)return;track.crit=true;track.prio='Posible C1';track.status='Reevaluar: el ciudadano informa que empeoró';log(track.id+' informa empeoramiento');renderDone();toast('Aviso enviado al regulador. Llama al 131 ahora.')};
 $('vo').onclick=()=>setVoice(!voice,true);$('ear').onclick=()=>say(HOME_TXT);setVoice(voice,false);
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{if(voice&&!welcomed&&!$('home').hidden){welcomed=true;say(HOME_TXT)}},{once:true}));$('back').onclick=toHome;$('home2').onclick=toHome;
 $('f').onsubmit=e=>{e.preventDefault();const v=$('inp').value.trim();if(v){$('inp').value='';handle(v)}};
